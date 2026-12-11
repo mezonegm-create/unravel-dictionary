@@ -41,6 +41,20 @@ public sealed class DemoTour
 
     private void Caption(string text) => _w.SetStatus("DEMO · " + text);
 
+    /// <summary>Speaks like the UK/US buttons do and logs when each sound started, so the
+    /// recording step can lay the same audio files under the silent screen video.</summary>
+    private async Task Say(string text, Accent accent)
+    {
+        var r = await Say(text, accent);
+        if (r == null || !File.Exists(r.File)) return;
+        try
+        {
+            File.AppendAllText(Path.Combine(AppServices.Paths.DataDirectory, "demo-audio.txt"),
+                $"{DateTime.UtcNow:O}\t{r.File}\n");
+        }
+        catch { }
+    }
+
     private async Task Scroll(double fraction, int ms = 1600)
     {
         var sv = MainWindow.FindChild<System.Windows.Controls.ScrollViewer>(_w.ReadingViewer);
@@ -57,6 +71,7 @@ public sealed class DemoTour
 
     public async Task RunAsync()
     {
+        try { File.Delete(Path.Combine(AppServices.Paths.DataDirectory, "demo-audio.txt")); } catch { }
         for (int i = 0; i < 600 && !_w.IndexReady; i++) await Task.Delay(100);
         await Pause(2500);
         Caption("Unravel starts with the Word of the Day in a large, comfortable window");
@@ -64,16 +79,16 @@ public sealed class DemoTour
         Caption("Searching for a word");
         await Type("serendipity");
         Caption("British pronunciation (synthesized offline voice)");
-        await _w.SpeakAsync("serendipity", Accent.UK);
+        await Say("serendipity", Accent.UK);
         await Pause(2200);
         Caption("American pronunciation (a different synthesized voice)");
-        await _w.SpeakAsync("serendipity", Accent.US);
+        await Say("serendipity", Accent.US);
         await Pause(2200);
         Caption("Definitions and example sentences");
         await Scroll(0.5);
         await Pause(1500);
         Caption("An example sentence read aloud");
-        await _w.SpeakAsync("It was pure serendipity that we met.", Accent.UK);
+        await Say("It was pure serendipity that we met.", Accent.UK);
         await Pause(3200);
         Caption("A word with many meanings, grammar labels and forms");
         await Type("love");
