@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LexicalResource><Lexicon id="oewn" version="2025-sample">
+<LexicalEntry id="oewn-love-n"><Lemma writtenForm="love" partOfSpeech="n"/><Sense id="oewn-love__1" synset="oewn-1-n"><SenseRelation relType="antonym" target="oewn-hate__1"/></Sense></LexicalEntry>
+<LexicalEntry id="oewn-affection-n"><Lemma writtenForm="affection" partOfSpeech="n"/><Sense id="oewn-affection__1" synset="oewn-1-n"/></LexicalEntry>
+<LexicalEntry id="oewn-hate-n"><Lemma writtenForm="hate" partOfSpeech="n"/><Sense id="oewn-hate__1" synset="oewn-2-n"/></LexicalEntry>
+<Synset id="oewn-1-n" partOfSpeech="n"><Definition>a strong positive emotion of regard and affection</Definition><Example>"his love for his work"</Example></Synset>
+<Synset id="oewn-2-n" partOfSpeech="n"><Definition>the emotion of intense dislike</Definition></Synset>
+</Lexicon></LexicalResource>

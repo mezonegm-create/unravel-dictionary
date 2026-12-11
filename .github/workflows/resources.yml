@@ -1,0 +1,166 @@
+name: Build dictionary data and voice packages
+
+# Builds the two large resources that are NOT kept in Git history:
+#   * the SQLite dictionary database (from Wiktionary/Wiktextract + Open English WordNet)
+#   * the offline voice package (Piper engine + one British and one American voice)
+# Results are uploaded to the private draft release "staging" so the app build can use them.
+
+on:
+  workflow_dispatch:
+    inputs:
+      db_version:
+        description: "Dictionary database version"
+        default: "2026.12.1"
+      min_zipf:
+        description: "Minimum wordfreq Zipf value for single words not in WordNet"
+        default: "2.3"
+      build_db:
+        description: "Build the dictionary database"
+        type: boolean
+        default: true
+      build_voices:
+        description: "Build the voice package"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  WIKTIONARY_URL: https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz
+  OEWN_URL: https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025.xml.gz
+  PIPER_TAG: 2023.11.14-2
+  VOICE_UK: en/en_GB/cori/high/en_GB-cori-high
+  VOICE_US: en/en_US/ljspeech/high/en_US-ljspeech-high
+  HF_BASE: https://huggingface.co/rhasspy/piper-voices/resolve/main
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure draft staging release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view staging -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          gh release create staging -R "$GITHUB_REPOSITORY" --draft --title "staging (build resources, not a release)" \
+            --notes "Private draft used by CI to pass large build resources between workflows. Not a release."
+
+  database:
+    if: ${{ inputs.build_db }}
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python requirements
+        run: pip install -r tools/dbbuild/requirements.txt
+      - name: Prepare work disk
+        run: |
+          sudo mkdir -p /mnt/work && sudo chown "$USER" /mnt/work
+          df -h /mnt
+      - name: Download Open English WordNet
+        run: |
+          curl -fL --retry 5 -o /mnt/work/oewn.xml.gz "$OEWN_URL"
+          ls -l /mnt/work/oewn.xml.gz
+      - name: Download Wiktionary extract and keep English records
+        run: |
+          curl -fsSIL "$WIKTIONARY_URL" | grep -i -E '^(last-modified|content-length)' | tee /mnt/work/wiktionary-headers.txt || true
+          curl -fL --retry 5 "$WIKTIONARY_URL" | gzip -dc | grep -F '"lang_code": "en"' > /mnt/work/en.jsonl
+          ls -l /mnt/work/en.jsonl
+          wc -l /mnt/work/en.jsonl
+      - name: Build database
+        run: |
+          NOTE="Wiktionary: $WIKTIONARY_URL ($(tr '\r\n' ' ' < /mnt/work/wiktionary-headers.txt)); OEWN: $OEWN_URL"
+          python -u tools/dbbuild/build_db.py --wiktionary /mnt/work/en.jsonl --oewn /mnt/work/oewn.xml.gz \
+            --out /mnt/work/unravel-dictionary.db --db-version "${{ inputs.db_version }}" \
+            --min-zipf "${{ inputs.min_zipf }}" --source-note "$NOTE" --stats-json /mnt/work/build-stats.json
+      - name: Validate database and write quality report
+        run: |
+          python tools/dbbuild/validate_db.py /mnt/work/unravel-dictionary.db --stats /mnt/work/build-stats.json \
+            --report /mnt/work/DATA_QUALITY_REPORT.md --min-headwords 50000
+      - name: Package and upload to staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /mnt/work
+          sha256sum unravel-dictionary.db > unravel-dictionary.db.sha256
+          zip -9 dictionary-db.zip unravel-dictionary.db unravel-dictionary.db.sha256 build-stats.json DATA_QUALITY_REPORT.md
+          gh release upload staging -R "$GITHUB_REPOSITORY" --clobber dictionary-db.zip build-stats.json DATA_QUALITY_REPORT.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: data-quality-report
+          path: |
+            /mnt/work/DATA_QUALITY_REPORT.md
+            /mnt/work/build-stats.json
+
+  voices:
+    if: ${{ inputs.build_voices }}
+    needs: staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Piper engine (Windows and Linux) and voices
+        run: |
+          set -e
+          mkdir -p work/pkg/voices work/pkg/licenses work/linux
+          cd work
+          curl -fL --retry 5 -o piper_windows.zip "https://github.com/rhasspy/piper/releases/download/$PIPER_TAG/piper_windows_amd64.zip"
+          curl -fL --retry 5 -o piper_linux.tar.gz "https://github.com/rhasspy/piper/releases/download/$PIPER_TAG/piper_linux_x86_64.tar.gz"
+          unzip -q piper_windows.zip -d pkg/
+          tar -xzf piper_linux.tar.gz -C linux
+          ls -la pkg pkg/piper | head -40
+          for v in "$VOICE_UK" "$VOICE_US"; do
+            n=$(basename "$v")
+            curl -fL --retry 5 -o "pkg/voices/$n.onnx" "$HF_BASE/$v.onnx"
+            curl -fL --retry 5 -o "pkg/voices/$n.onnx.json" "$HF_BASE/$v.onnx.json"
+            curl -fL --retry 5 -o "pkg/voices/$n.MODEL_CARD.txt" "$HF_BASE/$(dirname $v)/MODEL_CARD"
+            echo "== $n MODEL_CARD"; cat "pkg/voices/$n.MODEL_CARD.txt"
+          done
+      - name: Collect licences
+        run: |
+          set -e
+          cd work/pkg/licenses
+          curl -fL -o piper-LICENSE.md https://raw.githubusercontent.com/rhasspy/piper/master/LICENSE.md
+          curl -fL -o piper-phonemize-LICENSE.md https://raw.githubusercontent.com/rhasspy/piper-phonemize/master/LICENSE.md || \
+            curl -fL -o piper-phonemize-LICENSE https://raw.githubusercontent.com/rhasspy/piper-phonemize/master/LICENSE
+          curl -fL -o espeak-ng-COPYING.txt https://raw.githubusercontent.com/espeak-ng/espeak-ng/master/COPYING
+          curl -fL -o onnxruntime-LICENSE.txt https://raw.githubusercontent.com/microsoft/onnxruntime/main/LICENSE
+          curl -fL -o piper-voices-LICENSE.txt https://huggingface.co/rhasspy/piper-voices/resolve/main/LICENSE.txt || true
+          ls -la
+          # GPL-3.0 corresponding source for the espeak-ng library shipped inside Piper
+          curl -fL -o /tmp/pp-cmake.txt https://raw.githubusercontent.com/rhasspy/piper-phonemize/master/CMakeLists.txt
+          URL=$(grep -o 'https://github.com/rhasspy/espeak-ng/archive/[0-9a-f]*\.zip' /tmp/pp-cmake.txt | head -1)
+          echo "espeak-ng source: $URL"
+          curl -fL -o ../../espeak-ng-source.zip "$URL"
+          echo "$URL" > espeak-ng-SOURCE-URL.txt
+      - name: Test synthesis with both voices (Linux build of the same Piper release)
+        run: |
+          set -e
+          cd work
+          P=linux/piper/piper
+          echo "Every word made clear. The quick brown fox jumps over the lazy dog." | $P --model pkg/voices/en_GB-cori-high.onnx --output_file uk.wav
+          echo "Every word made clear. The quick brown fox jumps over the lazy dog." | $P --model pkg/voices/en_US-ljspeech-high.onnx --output_file us.wav
+          echo "serendipity" | $P --model pkg/voices/en_GB-cori-high.onnx --length_scale 1.4 --output_file uk-slow.wav
+          ls -l *.wav
+          python3 - <<'EOF'
+          import wave
+          for f in ("uk.wav", "us.wav", "uk-slow.wav"):
+              w = wave.open(f)
+              d = w.getnframes() / w.getframerate()
+              print(f, w.getframerate(), "Hz", round(d, 2), "s")
+              assert d > 0.5, f
+          EOF
+      - name: Package and upload to staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd work
+          cp ../docs/VOICES_README.txt pkg/README.txt 2>/dev/null || true
+          (cd pkg && zip -r -9 ../unravel-voices.zip .)
+          sha256sum unravel-voices.zip espeak-ng-source.zip
+          zip voice-samples.zip uk.wav us.wav uk-slow.wav
+          gh release upload staging -R "$GITHUB_REPOSITORY" --clobber unravel-voices.zip espeak-ng-source.zip voice-samples.zip

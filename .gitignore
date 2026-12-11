@@ -1,0 +1,34 @@
+# Build output
+bin/
+obj/
+out/
+artifacts/
+publish/
+*.user
+*.suo
+.vs/
+TestResults/
+# Large data and voices are distributed as release assets, never committed
+*.db
+*.db-journal
+*.db-wal
+*.onnx
+*.onnx.json
+*.jsonl
+*.jsonl.gz
+*.xml.gz
+*.wav
+*.zip
+*.exe
+!tools/dbbuild/tests/fixtures/*
+data/
+voices/
+# Python
+__pycache__/
+*.pyc
+.venv/
+# Secrets
+*.pem
+*.key
+*.pfx
+.env
