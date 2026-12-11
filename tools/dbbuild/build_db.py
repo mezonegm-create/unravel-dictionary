@@ -233,6 +233,7 @@ def classify(word, sv):
 def select_headwords(sv, wn, args):
     selected = {}
     reasons = Counter()
+    samples = defaultdict(list)
     zipf_cache = {}
 
     def z(w):
@@ -258,14 +259,17 @@ def select_headwords(sv, wn, args):
         elif kind == "affix":
             keep, why = (len(word.strip("-")) >= 2), "kind:affix"
         elif multi:
-            keep, why = (in_wn or zf >= args.min_zipf_phrase), "phrase"
+            keep, why = (in_wn or (len(word.split()) <= 3 and zf >= args.min_zipf_phrase)), ("phrase-wordnet" if in_wn else "phrase-frequency")
         elif cap:
             keep, why = (zf >= args.min_zipf_capitalised or (in_wn and zf >= 1.5)), "capitalised"
         else:
             keep, why = (zf >= args.min_zipf or in_wn), ("wordnet" if in_wn else "frequency")
+        if not keep and word in args.always:
+            keep, why = True, "requested test word"
         if keep:
             selected[word] = (kind, zf)
             reasons["selected " + why] += 1
+            samples[why].append(word)
         else:
             reasons["rejected: below frequency threshold"] += 1
     # WordNet-only lemmas (not present in Wiktionary with a real sense)
@@ -279,6 +283,12 @@ def select_headwords(sv, wn, args):
             if (not cap and (multi or zf >= args.min_zipf_wn_only)) or (cap and zf >= args.min_zipf_capitalised):
                 selected[lemma] = ("phrase" if multi else "word", zf)
                 reasons["selected wordnet-only"] += 1
+                samples["wordnet-only"].append(lemma)
+    import random
+    rnd = random.Random(7)
+    for why, words in sorted(samples.items()):
+        pick = rnd.sample(words, min(25, len(words)))
+        print(f"  sample [{why}]: " + " | ".join(pick))
     return selected, reasons
 
 
@@ -553,11 +563,14 @@ def main():
     ap.add_argument("--db-version", default=time.strftime("%Y.%m.%d"))
     ap.add_argument("--source-note", default="", help="free text recorded in meta (dump date, URLs)")
     ap.add_argument("--min-zipf", type=float, default=2.3)
-    ap.add_argument("--min-zipf-phrase", type=float, default=3.0)
+    ap.add_argument("--min-zipf-phrase", type=float, default=4.0)
+    ap.add_argument("--always-include", default="antidisestablishmentarianism,serendipity,ubiquitous,accomplish",
+                    help="comma-separated words kept regardless of frequency (if Wiktionary has a real sense)")
     ap.add_argument("--min-zipf-capitalised", type=float, default=3.5)
     ap.add_argument("--min-zipf-wn-only", type=float, default=2.0)
     ap.add_argument("--stats-json", help="write build statistics here")
     args = ap.parse_args()
+    args.always = {w.strip() for w in args.always_include.split(",") if w.strip()}
 
     t0 = time.time()
     wn = None

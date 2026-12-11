@@ -1,0 +1,202 @@
+using Unravel.Core.Data;
+
+namespace Unravel.Core.Search;
+
+public enum MatchKind
+{
+    Exact,
+    Inflection,
+    Variant,
+    Prefix,
+    Phrase,
+    Fuzzy,
+    Definition,
+    Example,
+}
+
+public sealed record SearchHit(int Id, string Headword, MatchKind Kind, string Note = "", double Zipf = 0)
+{
+    public string Display => Note.Length > 0 ? $"{Headword}  —  {Note}" : Headword;
+}
+
+public sealed class SearchResults
+{
+    public string Query { get; init; } = "";
+    public List<SearchHit> Hits { get; } = new();
+    /// <summary>Best entry to open directly (exact match, inflection or variant), if any.</summary>
+    public SearchHit? Best => Hits.FirstOrDefault(h => h.Kind is MatchKind.Exact or MatchKind.Inflection or MatchKind.Variant);
+    public List<SearchHit> Suggestions => Hits.Where(h => h.Kind == MatchKind.Fuzzy).ToList();
+    public bool IsEmpty => Hits.Count == 0;
+}
+
+/// <summary>
+/// Search over the dictionary: exact, inflected forms (went → go), spelling variants
+/// (colour → color), prefixes, phrases/idioms, typo correction and full-text search.
+/// Only headword keys are held in memory; entry content stays in SQLite.
+/// </summary>
+public sealed class SearchEngine
+{
+    private readonly DictionaryDatabase _db;
+    private readonly int[] _ids;
+    private readonly string[] _keys;
+    private readonly string[] _heads;
+    private readonly float[] _zipf;
+    private readonly HashSet<string> _headKeys;
+    private readonly HashSet<string> _formKeys;
+    private readonly Dictionary<int, int> _indexById;
+
+    public SearchEngine(DictionaryDatabase db)
+    {
+        _db = db;
+        (_ids, _keys, _heads, _zipf) = db.LoadIndex();
+        _headKeys = new HashSet<string>(_keys, StringComparer.Ordinal);
+        _formKeys = db.LoadFormKeys();
+        _indexById = new Dictionary<int, int>(_ids.Length);
+        for (int i = 0; i < _ids.Length; i++) _indexById[_ids[i]] = i;
+    }
+
+    public DictionaryDatabase Database => _db;
+    public int HeadwordCount => _ids.Length;
+
+    /// <summary>True when a token (as written in text) can be opened as a dictionary entry.</summary>
+    public bool IsKnown(string token)
+    {
+        var k = TextNormalizer.Key(token);
+        return _headKeys.Contains(k) || _formKeys.Contains(k);
+    }
+
+    public bool IsHeadword(string token) => _headKeys.Contains(TextNormalizer.Key(token));
+
+    /// <summary>Resolves a word or phrase to the entry it should open, or null.</summary>
+    public SearchHit? Resolve(string text)
+    {
+        var key = TextNormalizer.Key(text);
+        if (key.Length == 0) return null;
+        var exact = _db.FindExact(key);
+        if (exact.Count > 0)
+        {
+            // prefer the spelling that matches case exactly (Polish vs polish)
+            var e = exact.FirstOrDefault(x => x.Headword == TextNormalizer.Clean(text)) ?? exact[0];
+            return new SearchHit(e.Id, e.Headword, MatchKind.Exact, "", e.Zipf);
+        }
+        var forms = _db.ResolveForm(key);
+        if (forms.Count > 0)
+        {
+            var f = forms[0];
+            return new SearchHit(f.EntryId, f.Headword, IsVariant(f.Label) ? MatchKind.Variant : MatchKind.Inflection, f.Label);
+        }
+        return null;
+    }
+
+    private static bool IsVariant(string label) =>
+        label.StartsWith("alternative", StringComparison.Ordinal) || label.StartsWith("British", StringComparison.Ordinal) ||
+        label.StartsWith("American", StringComparison.Ordinal);
+
+    /// <summary>Fast suggestions while the user types (prefix + resolved form).</summary>
+    public List<SearchHit> Suggest(string text, int limit = 12)
+    {
+        var key = TextNormalizer.Key(text);
+        var list = new List<SearchHit>();
+        if (key.Length == 0) return list;
+        var seen = new HashSet<int>();
+        foreach (var f in _db.ResolveForm(key).Take(3))
+            if (seen.Add(f.EntryId))
+                list.Add(new SearchHit(f.EntryId, f.Headword, IsVariant(f.Label) ? MatchKind.Variant : MatchKind.Inflection, f.Label));
+        foreach (var p in _db.Prefix(key, limit))
+            if (seen.Add(p.Id))
+                list.Insert(p.Headword.Length == key.Length && TextNormalizer.Key(p.Headword) == key ? 0 : list.Count,
+                    new SearchHit(p.Id, p.Headword, TextNormalizer.Key(p.Headword) == key ? MatchKind.Exact : MatchKind.Prefix, KindNote(p.Kind), p.Zipf));
+        if (list.Count == 0 && key.Length >= 3)
+            list.AddRange(Fuzzy(key, 8));
+        return list.Take(limit).ToList();
+    }
+
+    private static string KindNote(string kind) => kind switch
+    {
+        "idiom" => "idiom",
+        "phrasal_verb" => "phrasal verb",
+        _ => "",
+    };
+
+    /// <summary>Full search when the user presses Enter.</summary>
+    public SearchResults Search(string text, bool includeFullText = true)
+    {
+        var res = new SearchResults { Query = text };
+        var key = TextNormalizer.Key(text);
+        if (key.Length == 0) return res;
+        var seen = new HashSet<int>();
+        void Add(SearchHit h) { if (seen.Add(h.Id)) res.Hits.Add(h); }
+
+        foreach (var e in _db.FindExact(key)) Add(new SearchHit(e.Id, e.Headword, MatchKind.Exact, KindNote(e.Kind), e.Zipf));
+        foreach (var f in _db.ResolveForm(key))
+            Add(new SearchHit(f.EntryId, f.Headword, IsVariant(f.Label) ? MatchKind.Variant : MatchKind.Inflection, f.Label));
+        if (key.Contains(' '))
+        {
+            foreach (var p in _db.PhrasesContaining(key, 15)) Add(new SearchHit(p.Id, p.Headword, MatchKind.Phrase, KindNote(p.Kind), p.Zipf));
+        }
+        foreach (var p in _db.Prefix(key, 15)) Add(new SearchHit(p.Id, p.Headword, MatchKind.Prefix, KindNote(p.Kind), p.Zipf));
+        if (!key.Contains(' '))
+            foreach (var p in _db.PhrasesContaining(key, 15)) Add(new SearchHit(p.Id, p.Headword, MatchKind.Phrase, KindNote(p.Kind), p.Zipf));
+        if (res.Best == null)
+            foreach (var f in Fuzzy(key, 10)) Add(f);
+        if (includeFullText)
+        {
+            foreach (var d in _db.FullText(text, true, false, 25)) Add(new SearchHit(d.Id, d.Headword, MatchKind.Definition, "in a definition", d.Zipf));
+            foreach (var d in _db.FullText(text, false, true, 25)) Add(new SearchHit(d.Id, d.Headword, MatchKind.Example, "in an example", d.Zipf));
+        }
+        return res;
+    }
+
+    /// <summary>Typo-tolerant lookup using restricted Damerau–Levenshtein distance.</summary>
+    public List<SearchHit> Fuzzy(string key, int limit = 8)
+    {
+        int maxDist = key.Length <= 4 ? 1 : key.Length <= 8 ? 2 : 3;
+        var best = new List<(int Dist, float Zipf, int Index)>();
+        for (int i = 0; i < _keys.Length; i++)
+        {
+            var k = _keys[i];
+            if (Math.Abs(k.Length - key.Length) > maxDist) continue;
+            if (k.Length > 0 && key.Length > 0 && k[0] != key[0] && maxDist < 2) continue;
+            int d = Distance(key, k, maxDist);
+            if (d <= maxDist) best.Add((d, _zipf[i], i));
+        }
+        return best
+            .OrderBy(b => b.Dist).ThenByDescending(b => b.Zipf)
+            .Take(limit)
+            .Select(b => new SearchHit(_ids[b.Index], _heads[b.Index], MatchKind.Fuzzy, "did you mean?", b.Zipf))
+            .ToList();
+    }
+
+    /// <summary>Optimal string alignment distance with an early exit once <paramref name="max"/> is exceeded.</summary>
+    public static int Distance(string a, string b, int max)
+    {
+        int n = a.Length, m = b.Length;
+        if (Math.Abs(n - m) > max) return max + 1;
+        var prev2 = new int[m + 1];
+        var prev = new int[m + 1];
+        var cur = new int[m + 1];
+        for (int j = 0; j <= m; j++) prev[j] = j;
+        for (int i = 1; i <= n; i++)
+        {
+            cur[0] = i;
+            int rowMin = cur[0];
+            for (int j = 1; j <= m; j++)
+            {
+                int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                int v = Math.Min(Math.Min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + cost);
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+                    v = Math.Min(v, prev2[j - 2] + 1);
+                cur[j] = v;
+                if (v < rowMin) rowMin = v;
+            }
+            if (rowMin > max) return max + 1;
+            (prev2, prev, cur) = (prev, cur, prev2);
+        }
+        return prev[m];
+    }
+
+    /// <summary>Headword reference for previous/next navigation.</summary>
+    public HeadwordRef? Neighbor(int id, int delta) => _db.Neighbor(id, delta);
+
+    public string? HeadwordOf(int id) => _indexById.TryGetValue(id, out var i) ? _heads[i] : null;
+}
