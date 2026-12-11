@@ -22,6 +22,7 @@ jobs:
         shell: pwsh
         run: |
           gh release download staging -R $env:GITHUB_REPOSITORY -p "Unravel-Setup-$env:V.exe" -p "Unravel-Portable-$env:V.zip" -p "SHA256SUMS.txt"
+          gh release download v1.0.0 -R $env:GITHUB_REPOSITORY -p "Unravel-Setup-1.0.0.exe" -D prev
           Get-ChildItem
       - name: Test
         shell: pwsh
@@ -59,6 +60,30 @@ jobs:
           Start-Sleep 5
           Check "Uninstaller removes the program" (($u.ExitCode -eq 0) -and -not (Test-Path "$dir\Unravel.exe")) "exit code $($u.ExitCode)"
           Check "Uninstall keeps personal data" (Test-Path "$env:LOCALAPPDATA\Unravel")
+          # upgrade: 1.0.0 with personal data and cached audio, then this version installed over it
+          $data = "$env:LOCALAPPDATA\Unravel"
+          $p0 = Start-Process ".\prev\Unravel-Setup-1.0.0.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -PassThru -Wait
+          Check "Upgrade test: 1.0.0 installs" (($p0.ExitCode -eq 0) -and (Test-Path "$dir\speech\voices\en_US-ljspeech-high.onnx"))
+          $cori0 = (Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx").Hash
+          $coriJ0 = (Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx.json").Hash
+          $a0 = Start-Process "$dir\Unravel.exe" -PassThru; Start-Sleep 12
+          if (-not $a0.HasExited) { $a0.CloseMainWindow() | Out-Null; Start-Sleep 3 }
+          Get-Process Unravel -ErrorAction SilentlyContinue | Stop-Process -Force
+          New-Item -ItemType Directory -Force "$data\audio-cache\us", "$data\audio-cache\uk" | Out-Null
+          Set-Content "$data\audio-cache\us\old-love.wav" "1.0.0 cached audio"
+          $before = Get-ChildItem $data -File | Where-Object { $_.Name -in "userdata.db", "settings.json" } | ForEach-Object { "$($_.Name)=$((Get-FileHash $_.FullName).Hash)" }
+          $p1 = Start-Process ".\Unravel-Setup-$env:V.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -PassThru -Wait
+          Check "Upgrade test: $env:V installs over 1.0.0" ($p1.ExitCode -eq 0) "exit code $($p1.ExitCode)"
+          Check "Upgrade test: old American voice removed, new one installed" ((Test-Path "$dir\speech\voices\en_US-kathleen-medium.onnx") -and -not (Test-Path "$dir\speech\voices\en_US-ljspeech-high.onnx"))
+          Check "Upgrade test: British Cori voice files unchanged" (((Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx").Hash -eq $cori0) -and ((Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx.json").Hash -eq $coriJ0))
+          $after = Get-ChildItem $data -File | Where-Object { $_.Name -in "userdata.db", "settings.json" } | ForEach-Object { "$($_.Name)=$((Get-FileHash $_.FullName).Hash)" }
+          Check "Upgrade test: personal data untouched by the installer" ((($before -join ";") -eq ($after -join ";")) -and $before.Count -gt 0) ($before -join "; ")
+          $a1 = Start-Process "$dir\Unravel.exe" -PassThru; Start-Sleep 12; $a1.Refresh()
+          Check "Upgrade test: updated app starts" ((-not $a1.HasExited) -and $a1.MainWindowTitle -like "*Unravel*")
+          Check "Upgrade test: audio cached by 1.0.0 is removed" (-not (Test-Path "$data\audio-cache\us\old-love.wav"))
+          if (-not $a1.HasExited) { $a1.CloseMainWindow() | Out-Null; Start-Sleep 3 }
+          Get-Process Unravel -ErrorAction SilentlyContinue | Stop-Process -Force
+          Check "Upgrade test: personal data still present after starting" (Test-Path "$data\userdata.db")
           # portable
           Expand-Archive "Unravel-Portable-$env:V.zip" -DestinationPath portable
           $pdir = "portable\Unravel"
