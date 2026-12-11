@@ -360,6 +360,12 @@ public sealed class SelfTest
         Shot("18-favorites-page");
     }
 
+    private static double SpeechSeconds(string file)
+    {
+        try { var w = WavFile.Read(file); var (st, en) = w.SpeechSpan(); return (en - st) / (double)(w.SampleRate * w.Channels); }
+        catch { return 0; }
+    }
+
     private async Task Audio()
     {
         var a = AppServices.Audio;
@@ -395,6 +401,32 @@ public sealed class SelfTest
             Expect("Audio", "Repeat button replays the last pronunciation", AppServices.Audio.Repeat());
         }
         catch (Exception e) { Fail("Audio", "Playback through the sound device", e.Message); }
+        // 1.0.1: short isolated words in American English must be spoken at a natural length and with
+        // American phonemes (1.0.0 played "love" in about 0.2 s and said "schedule" the British way).
+        Expect("Audio", "US voice uses American (en-us) phonemes", AppServices.Speech.UsVoice.EspeakVoice == "en-us",
+            $"{AppServices.Speech.UsVoice.Id}: eSpeak voice '{AppServices.Speech.UsVoice.EspeakVoice}'");
+        Expect("Audio", "UK voice unchanged (en_GB-cori-high)", AppServices.Speech.UkVoice.Id == "en_GB-cori-high",
+            $"{AppServices.Speech.UkVoice.Id}: eSpeak voice '{AppServices.Speech.UkVoice.EspeakVoice}'");
+        var samples = Path.Combine(_dir, "audio-samples");
+        Directory.CreateDirectory(samples);
+        var lengths = new List<string>();
+        bool shortOk = true;
+        foreach (var w in new[] { "love", "beautiful", "water", "better", "comfortable", "schedule", "pronunciation",
+                                  "It was pure serendipity that we met on the train to Edinburgh.",
+                                  "The water was better than we expected, and the schedule was comfortable.",
+                                  "Her pronunciation of beautiful is lovely." })
+        {
+            var ru = await a.PrepareAsync(w, Accent.UK, 1.0);
+            var rs = await a.PrepareAsync(w, Accent.US, 1.0);
+            double su = SpeechSeconds(ru.File), ss = SpeechSeconds(rs.File);
+            var name = w.Contains(' ') ? "sentence-" + (lengths.Count - 6) : w;
+            File.Copy(ru.File, Path.Combine(samples, $"UK-{name}.wav"), true);
+            File.Copy(rs.File, Path.Combine(samples, $"US-{name}.wav"), true);
+            lengths.Add($"{name}: UK {su:F2} s, US {ss:F2} s");
+            if (!w.Contains(' ') && (ss < 0.6 * su || ss < 0.3)) shortOk = false;
+        }
+        File.WriteAllLines(Path.Combine(samples, "durations.txt"), lengths);
+        Expect("Audio", "US single words are not clipped or rushed (speech ≥ 60% of UK length)", shortOk, string.Join("; ", lengths.Take(7)));
         NotTested("Audio", "Audible quality judged by a human listener", "CI machines have no speakers; audio files were generated and measured");
         foreach (var f in new[] { (uk.File, "audio-uk-serendipity.wav"), (us.File, "audio-us-serendipity.wav"), (ex.File, "audio-us-example.wav") })
             File.Copy(f.Item1, Path.Combine(_dir, f.Item2), true);

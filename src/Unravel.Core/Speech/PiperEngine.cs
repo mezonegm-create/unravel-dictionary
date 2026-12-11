@@ -10,6 +10,31 @@ public enum Accent { UK, US }
 public sealed record VoiceInfo(Accent Accent, string Name, string ModelPath, string Description, bool Synthesized = true)
 {
     public bool Available => File.Exists(ModelPath) && File.Exists(ModelPath + ".json");
+
+    /// <summary>Model file name without extension, e.g. <c>en_GB-cori-high</c>. Part of the audio cache key.</summary>
+    public string Id => Path.GetFileNameWithoutExtension(ModelPath);
+
+    /// <summary>Sample rate from the voice's .onnx.json (22050 when the file cannot be read).</summary>
+    public int SampleRate => Config.Rate;
+
+    /// <summary>eSpeak NG voice the model was trained with, from its .onnx.json (e.g. <c>en-us</c>).</summary>
+    public string EspeakVoice => Config.Espeak;
+
+    private (int Rate, string Espeak)? _config;
+    private (int Rate, string Espeak) Config => _config ??= ReadConfig(ModelPath + ".json");
+
+    private static (int, string) ReadConfig(string path)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
+            var r = doc.RootElement;
+            int rate = r.TryGetProperty("audio", out var a) && a.TryGetProperty("sample_rate", out var sr) ? sr.GetInt32() : 22050;
+            string esp = r.TryGetProperty("espeak", out var e) && e.TryGetProperty("voice", out var v) ? v.GetString() ?? "" : "";
+            return (rate, esp);
+        }
+        catch { return (22050, ""); }
+    }
 }
 
 /// <summary>
@@ -23,6 +48,14 @@ public sealed class PiperEngine
     private readonly string _cacheDir;
     private readonly SemaphoreSlim _gate = new(2);
 
+    /// <summary>
+    /// Version of the audio cache layout. Bump it whenever a voice or the synthesis settings change so
+    /// audio made by an older version is never played again. Version 1 (Unravel 1.0.0) stored files in
+    /// <c>cache/uk</c> and <c>cache/us</c>, keyed only by accent, speed and text.
+    /// </summary>
+    public const int CacheVersion = 2;
+    private readonly string _versionedCacheDir;
+
     public VoiceInfo UkVoice { get; }
     public VoiceInfo UsVoice { get; }
 
@@ -31,6 +64,8 @@ public sealed class PiperEngine
         var exe = OperatingSystem.IsWindows() ? "piper.exe" : "piper";
         _piperExe = Path.Combine(speechDirectory, "piper", exe);
         _cacheDir = cacheDirectory;
+        _versionedCacheDir = Path.Combine(cacheDirectory, "v" + CacheVersion);
+        RemoveOutdatedCache();
         var voices = Path.Combine(speechDirectory, "voices");
         UkVoice = new VoiceInfo(Accent.UK, "Cori (British English)", Path.Combine(voices, "en_GB-cori-high.onnx"),
             "Synthesized British English voice (Piper model en_GB-cori-high, trained on public-domain LibriVox recordings)");
@@ -45,9 +80,24 @@ public sealed class PiperEngine
     /// <summary>Path the cached WAV for this text would have.</summary>
     public string CachePath(string text, Accent accent, double speed)
     {
-        var key = $"{accent}|{speed.ToString("0.00", CultureInfo.InvariantCulture)}|{text.Trim()}";
+        var key = $"{CacheVersion}|{Voice(accent).Id}|{accent}|{speed.ToString("0.00", CultureInfo.InvariantCulture)}|{text.Trim()}";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24].ToLowerInvariant();
-        return Path.Combine(_cacheDir, accent.ToString().ToLowerInvariant(), hash + ".wav");
+        return Path.Combine(_versionedCacheDir, accent.ToString().ToLowerInvariant(), hash + ".wav");
+    }
+
+    /// <summary>Deletes audio cached by older versions (any folder in the cache root except the current one).</summary>
+    private void RemoveOutdatedCache()
+    {
+        try
+        {
+            if (!Directory.Exists(_cacheDir)) return;
+            foreach (var d in Directory.EnumerateDirectories(_cacheDir))
+                if (!string.Equals(Path.GetFileName(d), "v" + CacheVersion, StringComparison.OrdinalIgnoreCase))
+                    try { Directory.Delete(d, true); } catch { }
+            foreach (var f in Directory.EnumerateFiles(_cacheDir, "*.wav"))
+                try { File.Delete(f); } catch { }
+        }
+        catch { }
     }
 
     /// <summary>Synthesises <paramref name="text"/> (or returns the cached file). Speed 1.0 = normal; 0.5 = half speed.</summary>
@@ -96,6 +146,15 @@ public sealed class PiperEngine
             await Task.WhenAll(errTask, outTask).ConfigureAwait(false);
             if (p.ExitCode != 0 || !File.Exists(tmp) || new FileInfo(tmp).Length <= 44)
                 throw new InvalidOperationException("The speech engine failed: " + errTask.Result.Trim().Split('\n').LastOrDefault());
+            var wav = WavFile.Read(tmp);
+            if (wav.SampleRate != voice.SampleRate)
+                throw new InvalidOperationException($"The speech engine wrote {wav.SampleRate} Hz audio but the voice is {voice.SampleRate} Hz.");
+            // Some voices start sounding at the very first sample; audio devices need a moment to start,
+            // which can swallow the first consonant. Such clips get a short lead-in. Clips that already
+            // begin with silence (the British voice) are left exactly as Piper wrote them.
+            var (start, _) = wav.SpeechSpan();
+            if (start < wav.SampleRate * wav.Channels / 100)
+                wav.WithSilencePadding(0.06, 0).Write(tmp);
             if (File.Exists(path)) File.Delete(path);
             File.Move(tmp, path);
             return path;
@@ -110,17 +169,7 @@ public sealed class PiperEngine
     /// <summary>Duration of a PCM WAV file in seconds (0 if unreadable).</summary>
     public static double WavDuration(string path)
     {
-        try
-        {
-            using var br = new BinaryReader(File.OpenRead(path));
-            br.BaseStream.Seek(22, SeekOrigin.Begin);
-            int channels = br.ReadInt16();
-            int rate = br.ReadInt32();
-            br.BaseStream.Seek(34, SeekOrigin.Begin);
-            int bits = br.ReadInt16();
-            long data = br.BaseStream.Length - 44;
-            return data / (double)(rate * channels * (bits / 8));
-        }
+        try { return WavFile.Read(path).Seconds; }
         catch { return 0; }
     }
 
