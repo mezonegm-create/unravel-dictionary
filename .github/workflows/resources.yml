@@ -135,6 +135,11 @@ jobs:
             curl -fL --retry 5 -o "pkg/voices/$n.MODEL_CARD.txt" "$HF_BASE/$(dirname $v)/MODEL_CARD"
             echo "== $n MODEL_CARD"; cat "pkg/voices/$n.MODEL_CARD.txt"
           done
+          # Newer voice configs list multi-character phoneme keys that the 2023 engine rejects and never
+          # produces; remove only those keys (the British voice config has none and is left byte-identical).
+          n=$(basename "$VOICE_US")
+          python3 ../tools/voice_eval/fix_config.py "pkg/voices/$n.onnx.json" "pkg/voices/$n.onnx.json"
+          sha256sum pkg/voices/*
       - name: Collect licences
         run: |
           set -e

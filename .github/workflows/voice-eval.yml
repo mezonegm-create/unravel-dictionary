@@ -155,6 +155,42 @@ jobs:
               print(f"| {k} | " + " | ".join(cells) + f" | {ok}/{len(words)} | {d['S1'][0]['speech_s']:.2f} | {d['S2'][0]['speech_s']:.2f} |")
           PY
           cat summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Text-phoneme mode with joined diphthongs (as Unravel 1.0.1 will run them)
+        continue-on-error: true
+        run: |
+          cd work
+          mkdir -p tm wav2
+          for k in en_US-kathleen-medium en_US-mike-medium en_US-joe-medium en_US-sam-medium en_US-hifi_tts_92-medium; do
+            cp voices/$k.onnx tm/; python3 ../tools/voice_eval/make_text_config.py orig/$k.onnx.json tm/$k.onnx.json
+          done
+          cat > items.txt <<'TXT'
+          love
+          beautiful
+          water
+          better
+          comfortable
+          schedule
+          pronunciation
+          serendipity
+          girl
+          car
+          It was pure serendipity that we met on the train to Edinburgh.
+          The water was better than we expected, and the schedule was comfortable.
+          Her pronunciation of beautiful is lovely.
+          TXT
+          sed -i 's/^ *//' items.txt
+          python3 ../tools/voice_eval/espeak_phonemize.py piper/libespeak-ng.so.1 "$PWD/piper" en-us < items.txt > phon.txt
+          paste items.txt phon.txt
+          for m in tm/*.onnx; do
+            k=$(basename $m .onnx); i=0
+            while IFS= read -r ph; do
+              i=$((i+1)); name=$(sed -n "${i}p" items.txt | cut -c1-12 | tr ' ,.' '___')
+              [ $i -gt 10 ] && name="S$((i-10))"
+              echo "$ph" | piper/piper --model $m --output_file "wav2/$k--$name.wav" --sentence_silence 0.1 2>/dev/null || echo "FAILED $k $i"
+            done < phon.txt
+          done
+          python3 ../tools/voice_eval/measure.py metrics2.json wav2/*.wav
+          python3 ../tools/voice_eval/transcribe.py wav2 transcripts2.json
       - name: Collect shortlisted models
         env:
           GH_TOKEN: ${{ github.token }}
@@ -162,7 +198,7 @@ jobs:
           mkdir -p work/short
           for k in ${{ inputs.shortlist || 'en_GB-cori-high en_US-ljspeech-high en_US-kathleen-medium en_US-mike-medium en_US-joe-medium en_US-sam-medium en_US-hifi_tts_92-medium' }}; do cp work/voices/$k.onnx work/voices/$k.onnx.json work/short/ ; done
           ls -la work/short
-          cd work && zip -q -r voice-eval-results.zip wav wav1 cards 2>/dev/null; zip -q -r voice-eval-results.zip wav cards orig metrics*.json metrics.txt transcripts*.json summary.md keys.txt short
+          cd work && zip -q -r voice-eval-results.zip wav wav1 wav2 cards 2>/dev/null; zip -q -r voice-eval-results.zip wav cards orig metrics*.json metrics.txt transcripts*.json summary.md keys.txt short
           ls -la voice-eval-results.zip
           gh release upload staging -R "$GITHUB_REPOSITORY" --clobber voice-eval-results.zip
       - uses: actions/upload-artifact@v4
