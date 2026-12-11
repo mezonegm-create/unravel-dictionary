@@ -83,6 +83,8 @@ FORM_LABELS = [
 SKIP_FORM_TAGS = {"table-tags", "inflection-template", "canonical", "romanization", "class",
                   "obsolete", "archaic", "dialectal", "nonstandard", "misspelling", "rare"}
 
+MINOR_FORM_TAGS = {"obsolete", "archaic", "dialectal", "nonstandard", "rare", "proscribed", "colloquial"}
+
 CITATION = re.compile(r"^(c\. )?\d{3,4}(s)?[,:\-–]")
 VARIANT_GLOSS = re.compile(r"^(?:(?:.*?)\b(?:spelling|form|variant)s? of) ([A-Za-z\u00C0-\u024F' \-]+?)\.?$", re.IGNORECASE)
 ALLOWED_CHARS = re.compile(r"^[A-Za-zÀ-ɏ' .\-]+$")
@@ -181,6 +183,9 @@ def survey(path):
             scats = " ".join(cat_names(s)).lower()
             if s.get("form_of") and "misspelling" not in tags:
                 lab = form_label(tags) or "form"
+                minor = tags & MINOR_FORM_TAGS
+                if minor:
+                    lab = sorted(minor)[0] + " " + lab
                 for f in s["form_of"]:
                     if f.get("word"):
                         sv.form_of[word].append((clean(f["word"]), lab))
@@ -310,8 +315,11 @@ def select_headwords(sv, wn, args):
 # ---------------------------------------------------------------------------
 # Pass 2: build entries
 # ---------------------------------------------------------------------------
-UK_TAGS = {"Received-Pronunciation", "UK", "British", "Southern-England", "Standard-Southern-British", "England"}
-US_TAGS = {"General-American", "US", "American"}
+UK_TAGS = {"Received-Pronunciation", "RP", "UK", "British", "Southern-England", "Standard-Southern-British", "England"}
+US_TAGS = {"General-American", "US", "American", "GenAm", "General-American-English"}
+OTHER_ACCENT_TAGS = {"Australia", "New-Zealand", "Canada", "Scotland", "Ireland", "India", "South-Africa",
+                     "Northern-England", "Wales", "Cockney", "Jamaica", "Singapore", "Philippines", "Nigeria",
+                     "dialectal", "obsolete", "archaic", "nonstandard", "Southern-US", "AAVE", "New-York-City"}
 
 
 def pick_ipa(sounds):
@@ -321,13 +329,13 @@ def pick_ipa(sounds):
         if not ipa:
             continue
         ipa = clean(ipa)
-        tags = set(s.get("tags") or [])
+        tags = set(s.get("tags") or []) | {t.replace(" ", "-") for t in (s.get("raw_tags") or [])}
         targets = []
         if tags & UK_TAGS:
             targets.append(uk)
         if tags & US_TAGS:
             targets.append(us)
-        if not tags:
+        if not targets and not (tags & OTHER_ACCENT_TAGS):
             targets.append(other)
         for target in targets:
             if ipa not in target:

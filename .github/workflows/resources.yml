@@ -72,6 +72,21 @@ jobs:
           curl -fL --retry 5 "$WIKTIONARY_URL" | gzip -dc | grep -F '"lang_code": "en"' > /mnt/work/en.jsonl
           ls -l /mnt/work/en.jsonl
           wc -l /mnt/work/en.jsonl
+      - name: Show raw pronunciation data for test words (diagnostics)
+        run: |
+          python3 - <<'PY'
+          import json
+          want = {"love", "set", "make", "take", "run", "saw", "see", "happiness"}
+          for line in open("/mnt/work/en.jsonl", encoding="utf-8"):
+              if not any(f'"word": "{w}"' in line for w in want):
+                  continue
+              r = json.loads(line)
+              if r.get("word") in want:
+                  print(r["word"], r.get("pos"), json.dumps(r.get("sounds"), ensure_ascii=False)[:700])
+                  for s in r.get("senses", [])[:3]:
+                      if s.get("form_of"):
+                          print("   form_of", s.get("tags"), s.get("glosses"))
+          PY
       - name: Build database
         run: |
           NOTE="Wiktionary: $WIKTIONARY_URL ($(tr '\r\n' ' ' < /mnt/work/wiktionary-headers.txt)); OEWN: $OEWN_URL"
