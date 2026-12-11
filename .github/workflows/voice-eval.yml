@@ -1,0 +1,130 @@
+name: Evaluate offline voices
+
+# Diagnostic workflow (does not change any release). Synthesizes the same test words and sentences
+# with the shipped voices and with other single-speaker American English Piper voices, measures the
+# audio, transcribes it with Whisper as an intelligibility check, and collects each model card so the
+# licence can be checked. Results are uploaded as workflow artifacts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      shortlist:
+        description: "Space-separated voice keys whose model files are also uploaded"
+        default: "en_US-ljspeech-high en_US-ljspeech-medium en_US-kristin-medium en_US-norman-medium en_US-john-medium"
+
+permissions:
+  contents: read
+
+env:
+  PIPER_TAG: 2023.11.14-2
+  HF_BASE: https://huggingface.co/rhasspy/piper-voices/resolve/main
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download Piper and the voice list
+        run: |
+          set -e
+          mkdir -p work/voices work/wav work/cards
+          cd work
+          curl -fL --retry 5 -o piper.tar.gz "https://github.com/rhasspy/piper/releases/download/$PIPER_TAG/piper_linux_x86_64.tar.gz"
+          tar -xzf piper.tar.gz
+          curl -fL --retry 5 -o voices.json "$HF_BASE/voices.json"
+          python3 - <<'PY'
+          import json
+          v = json.load(open("voices.json"))
+          keys = sorted(k for k, d in v.items() if d["language"]["code"] in ("en_US", "en_GB")
+                        and d["num_speakers"] == 1 and d["quality"] in ("medium", "high"))
+          with open("keys.txt", "w") as f:
+              for k in keys:
+                  onnx = [p for p in v[k]["files"] if p.endswith(".onnx")][0]
+                  f.write(f"{k} {onnx}\n")
+          print(open("keys.txt").read())
+          PY
+      - name: Download voices and model cards
+        run: |
+          set -e
+          cd work
+          while read key path; do
+            curl -fsSL --retry 5 -o "voices/$key.onnx" "$HF_BASE/$path"
+            curl -fsSL --retry 5 -o "voices/$key.onnx.json" "$HF_BASE/$path.json"
+            curl -fsSL --retry 5 -o "cards/$key.MODEL_CARD.txt" "$HF_BASE/$(dirname $path)/MODEL_CARD" || echo "no card" > "cards/$key.MODEL_CARD.txt"
+            cp "voices/$key.onnx.json" "cards/$key.onnx.json"
+          done < keys.txt
+          # The shipped American model with American (en-us) phonemes instead of the 'en' its config names
+          cp voices/en_US-ljspeech-high.onnx voices/X_ljspeech-high-enus.onnx
+          python3 -c "import json;d=json.load(open('voices/en_US-ljspeech-high.onnx.json'));d['espeak']['voice']='en-us';json.dump(d,open('voices/X_ljspeech-high-enus.onnx.json','w'))"
+          du -sh voices
+          for f in voices/*.onnx.json; do python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print(sys.argv[1].split('/')[-1], 'espeak=',d['espeak']['voice'], 'rate=',d['audio']['sample_rate'], 'inference=',d.get('inference'))" "$f"; done
+          grep -H -i -E "licen[cs]e|dataset|url" cards/*.MODEL_CARD.txt || true
+      - name: Synthesize the test set with every voice
+        run: |
+          set -e
+          cd work
+          P=piper/piper
+          for m in voices/*.onnx; do
+            k=$(basename "$m" .onnx)
+            for w in love beautiful water better comfortable schedule pronunciation serendipity girl car; do
+              echo "$w" | $P --model "$m" --output_file "wav/$k--$w.wav" --length_scale 1.00 --sentence_silence 0.1 2>/dev/null
+            done
+            echo "It was pure serendipity that we met on the train to Edinburgh." | $P --model "$m" --output_file "wav/$k--S1.wav" --sentence_silence 0.1 2>/dev/null
+            echo "The water was better than we expected, and the schedule was comfortable." | $P --model "$m" --output_file "wav/$k--S2.wav" --sentence_silence 0.1 2>/dev/null
+            echo "Her pronunciation of beautiful is lovely." | $P --model "$m" --output_file "wav/$k--S3.wav" --sentence_silence 0.1 2>/dev/null
+          done
+          python3 ../tools/voice_eval/measure.py metrics.json wav/*.wav > metrics.txt
+          ls wav | wc -l
+      - name: Transcribe with Whisper (intelligibility check)
+        run: |
+          pip install faster-whisper==1.1.1
+          cd work && python3 ../tools/voice_eval/transcribe.py wav transcripts.json > transcripts.txt; tail -40 transcripts.txt
+      - name: Summary table
+        run: |
+          cd work
+          python3 - <<'PY' | tee summary.md
+          import json, re, collections
+          m = {r["file"]: r for r in json.load(open("metrics.json"))}
+          t = json.load(open("transcripts.json"))
+          by = collections.defaultdict(dict)
+          for f, r in m.items():
+              k, item = f[:-4].split("--")
+              by[k][item] = (r, t.get(f, ""))
+          words = ["love", "beautiful", "water", "better", "comfortable", "schedule", "pronunciation", "serendipity", "girl", "car"]
+          norm = lambda s: re.sub(r"[^a-z ]", "", s.lower()).strip()
+          print("| voice | " + " | ".join(words) + " | words heard right | S1 s | S2 s |")
+          print("|---" * (len(words) + 4) + "|")
+          for k in sorted(by):
+              d = by[k]; ok = 0; cells = []
+              for w in words:
+                  r, tx = d[w]
+                  hit = norm(tx) == w
+                  ok += hit
+                  cells.append(f"{r['speech_s']:.2f}{'' if hit else '✗'}")
+              print(f"| {k} | " + " | ".join(cells) + f" | {ok}/{len(words)} | {d['S1'][0]['speech_s']:.2f} | {d['S2'][0]['speech_s']:.2f} |")
+          PY
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect shortlisted models
+        run: |
+          mkdir -p work/short
+          for k in ${{ inputs.shortlist }}; do cp work/voices/$k.onnx work/voices/$k.onnx.json work/short/ ; done
+          ls -la work/short
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-eval-results
+          path: |
+            work/wav
+            work/cards
+            work/metrics.json
+            work/metrics.txt
+            work/transcripts.json
+            work/summary.md
+            work/keys.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-eval-models
+          path: work/short
