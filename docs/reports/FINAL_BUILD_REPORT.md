@@ -48,7 +48,7 @@ Report date: 2026-12-11. Everything below was built and tested on GitHub-hosted 
 | Hover and double-click lookup | NOT TESTED | optional, need a real mouse |
 | Favourites, lists, notes, history, word of the day, random word, flashcards (SRS), quizzes, progress, CSV, backup/restore | PASS | Learning and Personal checks, unit tests |
 | Themes (classic, dark, warm, high contrast) and accessibility names | PASS | screenshots `30-theme-*` |
-| Free update system (GitHub Releases), app and dictionary separately, SHA-256, signed manifest, atomic install, rollback, user data separate | PASS | after publishing, the installed app read the live v1.0.0 release, verified its signature and reported "Unravel is up to date" (`docs/screenshots/update-check.png`); unit tests (signature, tampering, checksum, install, rollback, corrupt file, personal data untouched); manifest signed offline |
+| Free update system (GitHub Releases), app and dictionary separately, SHA-256, signed manifest, atomic install, rollback, user data separate | PASS | after publishing, the release build read the live v1.0.0 release, verified its signature and reported "Unravel is up to date" (`docs/screenshots/update-check.png`); unit tests (signature, tampering, checksum, install, rollback, corrupt file, personal data untouched); manifest signed offline |
 | No telemetry, ads or accounts; no secrets in the repository | PASS | network only on update checks; signing key kept offline |
 | Installer, portable, source, checksums | PASS | `Unravel-Setup-1.0.0.exe`, `Unravel-Portable-1.0.0.zip`, `Unravel-Source-1.0.0.zip`, `SHA256SUMS.txt` |
 | Code signing | NOT SIGNED | no certificate (paid); SmartScreen warning documented |
