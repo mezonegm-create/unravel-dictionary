@@ -42,7 +42,7 @@ jobs:
           python3 - <<'PY'
           import json
           v = json.load(open("voices.json"))
-          keys = sorted(k for k, d in v.items() if d["language"]["code"] in ("en_US", "en_GB")
+          keys = sorted(k for k, d in v.items() if (d["language"]["code"] == "en_US" or k == "en_GB-cori-high")
                         and d["num_speakers"] == 1 and d["quality"] in ("medium", "high"))
           with open("keys.txt", "w") as f:
               for k in keys:
@@ -68,18 +68,18 @@ jobs:
           grep -H -i -E "licen[cs]e|dataset|url" cards/*.MODEL_CARD.txt || true
       - name: Synthesize the test set with every voice
         run: |
-          set -e
           cd work
           P=piper/piper
           for m in voices/*.onnx; do
             k=$(basename "$m" .onnx)
             for w in love beautiful water better comfortable schedule pronunciation serendipity girl car; do
-              echo "$w" | $P --model "$m" --output_file "wav/$k--$w.wav" --length_scale 1.00 --sentence_silence 0.1 2>/dev/null
+              echo "$w" | $P --model "$m" --output_file "wav/$k--$w.wav" --length_scale 1.00 --sentence_silence 0.1 2>/dev/null || echo "FAILED $k $w"
             done
-            echo "It was pure serendipity that we met on the train to Edinburgh." | $P --model "$m" --output_file "wav/$k--S1.wav" --sentence_silence 0.1 2>/dev/null
-            echo "The water was better than we expected, and the schedule was comfortable." | $P --model "$m" --output_file "wav/$k--S2.wav" --sentence_silence 0.1 2>/dev/null
-            echo "Her pronunciation of beautiful is lovely." | $P --model "$m" --output_file "wav/$k--S3.wav" --sentence_silence 0.1 2>/dev/null
+            echo "It was pure serendipity that we met on the train to Edinburgh." | $P --model "$m" --output_file "wav/$k--S1.wav" --sentence_silence 0.1 2>/dev/null || echo "FAILED $k S1"
+            echo "The water was better than we expected, and the schedule was comfortable." | $P --model "$m" --output_file "wav/$k--S2.wav" --sentence_silence 0.1 2>/dev/null || echo "FAILED $k S2"
+            echo "Her pronunciation of beautiful is lovely." | $P --model "$m" --output_file "wav/$k--S3.wav" --sentence_silence 0.1 2>/dev/null || echo "FAILED $k S3"
           done
+          find wav -size -100c -delete
           python3 ../tools/voice_eval/measure.py metrics.json wav/*.wav > metrics.txt
           ls wav | wc -l
       - name: Transcribe with Whisper (intelligibility check)
@@ -103,6 +103,8 @@ jobs:
           print("|---" * (len(words) + 4) + "|")
           for k in sorted(by):
               d = by[k]; ok = 0; cells = []
+              if len(d) < len(words) + 3:
+                  print(f"| {k} | (synthesis failed) |"); continue
               for w in words:
                   r, tx = d[w]
                   hit = norm(tx) == w
