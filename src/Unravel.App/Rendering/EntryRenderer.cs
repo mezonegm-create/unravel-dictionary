@@ -95,6 +95,23 @@ public sealed class EntryRenderer
         return h;
     }
 
+    private static readonly System.Text.RegularExpressions.Regex RefNoise = new(
+        @"\s*(→\s*(OCLC|ISBN|DOI|LCCN|ISSN)[^,;]*|\[(\.\.\.|…)\]|\(\s*(\.\.\.|…)\s*\))", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>Shortens a quotation reference: drops "[…]", "→OCLC" and similar, and long tails.</summary>
+    internal static string TidyReference(string reference)
+    {
+        var t = RefNoise.Replace(reference, "");
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"\s*,(\s*,)+", ",");
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"\s{2,}", " ").Trim().TrimEnd(':', ',', ';', ' ');
+        if (t.Length > 90)
+        {
+            var cut = t.LastIndexOf(',', 88);
+            t = (cut > 30 ? t[..cut] : t[..88]).TrimEnd(',', ' ') + "…";
+        }
+        return t;
+    }
+
     private static void AutomationProperties(DependencyObject o, string name) =>
         System.Windows.Automation.AutomationProperties.SetName(o, name);
 
@@ -449,7 +466,7 @@ public sealed class EntryRenderer
                     ep.Inlines.Add(Speaker(ex.Text, exampleAccent, "Read this example aloud (synthesized)"));
                     if (!string.IsNullOrEmpty(ex.Reference))
                     {
-                        var r = new Run(" — " + ex.Reference) { FontStyle = FontStyles.Normal, FontSize = Math.Max(13, F * 0.62), FontFamily = (FontFamily)Application.Current.Resources["UiFont"] };
+                        var r = new Run(" — " + TidyReference(ex.Reference)) { FontStyle = FontStyles.Normal, FontSize = Math.Max(13, F * 0.62), FontFamily = (FontFamily)Application.Current.Resources["UiFont"] };
                         r.SetResourceReference(TextElement.ForegroundProperty, "MutedBrush");
                         ep.Inlines.Add(r);
                     }

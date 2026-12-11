@@ -120,8 +120,14 @@ public sealed class SearchEngine
     }
 
     /// <summary>Other entries this exact headword is an inflection or variant of ("saw" → past tense of "see").</summary>
-    public List<FormRef> AlsoFormOf(string headword, int entryId) =>
-        _db.ResolveForm(TextNormalizer.Key(headword)).Where(f => f.EntryId != entryId).GroupBy(f => f.EntryId).Select(g => g.First()).Take(4).ToList();
+    public List<FormRef> AlsoFormOf(string headword, int entryId)
+    {
+        var key = TextNormalizer.Key(headword);
+        // Only grammatical relations (saw: past tense of see). Case variants (love / Love) and
+        // "alternative spelling of" links from a common word to a rare one (set / sett) are noise.
+        return _db.ResolveForm(key).Where(f => f.EntryId != entryId && TextNormalizer.Key(f.Headword) != key && !IsVariant(f.Label))
+            .GroupBy(f => f.EntryId).Select(g => g.First()).Take(4).ToList();
+    }
 
     private static bool IsVariant(string label) =>
         label.StartsWith("alternative", StringComparison.OrdinalIgnoreCase) || label.Contains("spelling", StringComparison.OrdinalIgnoreCase) ||

@@ -121,10 +121,15 @@ public sealed class SelfTest
         }
     }
 
-    private async Task Open(string word)
+    /// <summary>Opens a word and returns the milliseconds until the entry is laid out and rendered.</summary>
+    private async Task<long> Open(string word)
     {
+        var sw = Stopwatch.StartNew();
         await _w.NavigateAsync(word);
+        await _w.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        var ms = sw.ElapsedMilliseconds;
         await Wait(250);
+        return ms;
     }
 
     private string DocText()
@@ -187,12 +192,11 @@ public sealed class SelfTest
         var words = new[] { "love", "run", "go", "set", "get", "take", "make", "break", "beautiful", "happiness", "knowledge", "accomplish", "ubiquitous", "serendipity", "antidisestablishmentarianism" };
         foreach (var word in words)
         {
-            var sw = Stopwatch.StartNew();
-            await Open(word);
+            var ms = await Open(word);
             var e = _w.CurrentEntry;
             bool ok = e != null && e.Word.Equals(word, StringComparison.OrdinalIgnoreCase) && DocText().Contains(word, StringComparison.OrdinalIgnoreCase);
             int senses = e?.AllSenses().Count() ?? 0;
-            Expect("Search", $"Entry '{word}' opens and renders", ok, $"{senses} senses, {e?.Pos.Count ?? 0} parts of speech, {sw.ElapsedMilliseconds} ms to display");
+            Expect("Search", $"Entry '{word}' opens and renders", ok, $"{senses} senses, {e?.Pos.Count ?? 0} parts of speech, {ms} ms to display");
             if (word is "love" or "set" or "serendipity" or "antidisestablishmentarianism" or "break")
             {
                 Shot("10-entry-" + word);
@@ -578,9 +582,83 @@ public sealed class SelfTest
         Expect("Lookup", "Quick definition preview window", _w.QuickWindow?.ShownWord == "ubiquitous");
         if (_w.QuickWindow != null) Shot("51-quick-preview", _w.QuickWindow);
         _w.QuickWindow?.Hide();
-        foreach (var app in new[] { "Microsoft Word", "Microsoft Edge", "Google Chrome", "Firefox", "PDF readers" })
-            NotTested("Lookup", $"Lookup in {app}", "Not installed or not automatable on the CI machine; uses the same UI Automation / Ctrl+C method as Notepad");
+        await BrowserLookup("Microsoft Edge", new[] { @"Microsoft\Edge\Application\msedge.exe" },
+            (page, profile) => $"--no-first-run --no-default-browser-check --disable-features=msEdgeFRE --user-data-dir=\"{profile}\" --new-window \"{page}\"");
+        await BrowserLookup("Google Chrome", new[] { @"Google\Chrome\Application\chrome.exe" },
+            (page, profile) => $"--no-first-run --no-default-browser-check --user-data-dir=\"{profile}\" --new-window \"{page}\"");
+        await BrowserLookup("Firefox", new[] { @"Mozilla Firefox\firefox.exe" }, (page, profile) =>
+        {
+            File.WriteAllText(Path.Combine(profile, "user.js"),
+                "user_pref(\"browser.aboutwelcome.enabled\", false);\nuser_pref(\"browser.shell.checkDefaultBrowser\", false);\n" +
+                "user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);\nuser_pref(\"browser.startup.homepage_override.mstone\", \"ignore\");\n" +
+                "user_pref(\"trailhead.firstrun.didSeeAboutWelcome\", true);\nuser_pref(\"browser.startup.page\", 0);\n");
+            return $"-new-instance -profile \"{profile}\" \"{page}\"";
+        });
+        foreach (var app in new[] { "Microsoft Word", "PDF readers" })
+            NotTested("Lookup", $"Lookup in {app}", "Not installed on the CI machine; uses the same UI Automation / Ctrl+C method as the tested programs");
         NotTested("Lookup", "Hover and double-click lookup in other programs", "Optional features; require a real mouse");
+    }
+
+    /// <summary>Opens a local page in a browser, selects the word with Ctrl+A and presses the lookup shortcut.</summary>
+    private async Task BrowserLookup(string name, string[] relativePaths, Func<string, string, string> args)
+    {
+        string? exe = null;
+        foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) })
+            foreach (var rel in relativePaths)
+                if (!string.IsNullOrEmpty(root) && File.Exists(Path.Combine(root, rel))) { exe = Path.Combine(root, rel); break; }
+        var check = $"Shortcut lookup of selected text in {name}";
+        if (exe == null) { NotTested("Lookup", $"Lookup in {name}", "Not installed on the CI machine"); return; }
+        const string title = "Unravel lookup test page";
+        var page = Path.Combine(_dir, "lookup-test.html");
+        File.WriteAllText(page, $"<!doctype html><html><head><meta charset=utf-8><title>{title}</title></head>" +
+            "<body style='margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font:56px Georgia'><p>ubiquitous</p></body></html>");
+        var profile = Path.Combine(Path.GetTempPath(), "unravel-browser-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(profile);
+        Process? proc = null;
+        var before = Process.GetProcesses().Select(p => p.Id).ToHashSet();
+        try
+        {
+            _w.QuickWindow?.Hide();
+            proc = Process.Start(new ProcessStartInfo(exe, args(new Uri(page).AbsoluteUri, profile)) { UseShellExecute = false });
+            IntPtr hwnd = IntPtr.Zero;
+            for (int i = 0; i < 40 && hwnd == IntPtr.Zero; i++)
+            {
+                await Task.Delay(500);
+                foreach (var p in Process.GetProcesses())
+                {
+                    try { if (p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle.Contains(title)) { hwnd = p.MainWindowHandle; break; } }
+                    catch { }
+                }
+            }
+            if (hwnd == IntPtr.Zero) { NotTested("Lookup", check, "The browser did not open the test page within 20 s on the CI machine"); return; }
+            await Task.Delay(2000);
+            Native.SetForegroundWindow(hwnd);
+            await Task.Delay(400);
+            Native.GetWindowRect(hwnd, out var r);
+            Native.ClickAt((r.Left + r.Right) / 2, r.Top + (r.Bottom - r.Top) * 3 / 4);
+            await Task.Delay(400);
+            Native.SendKeyChord(Native.VK_CONTROL, 0x41); // Ctrl+A
+            await Task.Delay(400);
+            Native.SendKeyChord(Native.VK_CONTROL, Native.VK_MENU, 0x44); // Ctrl+Alt+D
+            await Task.Delay(2500);
+            var shown = _w.QuickWindow?.IsVisible == true ? _w.QuickWindow.ShownWord : null;
+            DesktopShot("52-floating-lookup-" + name.ToLowerInvariant().Replace(' ', '-'));
+            Expect("Lookup", check, shown == "ubiquitous", $"popup word: {shown ?? "(none)"}; method: {_w.Lookup?.LastMethod}");
+            _w.QuickWindow?.Hide();
+        }
+        catch (Exception ex) { Fail("Lookup", check, ex.Message); }
+        finally
+        {
+            try { proc?.Kill(true); } catch { }
+            foreach (var p in Process.GetProcesses())
+            {
+                try { if (!before.Contains(p.Id) && (p.MainWindowTitle.Contains(title) || p.ProcessName is "msedge" or "chrome" or "firefox")) p.Kill(true); }
+                catch { }
+            }
+            await Task.Delay(1000);
+            try { Directory.Delete(profile, true); } catch { }
+            _w.Activate();
+        }
     }
 
     private async Task Updates()
@@ -614,13 +692,11 @@ public sealed class SelfTest
         sw.Restart();
         var full = s.Search("love");
         _metrics["full_search_ms"] = sw.ElapsedMilliseconds;
-        sw.Restart();
-        await Open("set");
-        _metrics["render_set_ms"] = sw.ElapsedMilliseconds;
-        sw.Restart();
-        await Open("go");
-        _metrics["render_go_ms"] = sw.ElapsedMilliseconds;
+        _metrics["render_set_ms"] = await Open("set");
+        _metrics["render_go_ms"] = await Open("go");
         Expect("Performance", "Typing suggestions under 50 ms on average", (double)_metrics["suggest_avg_ms"] < 50, $"{_metrics["suggest_avg_ms"]} ms");
+        Expect("Performance", "Long entries ('set', 'go') display in under 1 second", (long)_metrics["render_set_ms"] < 1000 && (long)_metrics["render_go_ms"] < 1000, $"set {_metrics["render_set_ms"]} ms, go {_metrics["render_go_ms"]} ms");
+        Expect("Performance", "Startup to ready under 5 seconds", Convert.ToDouble(_metrics["startup_ms_to_index_ready"]) < 5000, $"{_metrics["startup_ms_to_index_ready"]} ms");
         Expect("Performance", "Fuzzy correction under 400 ms", (long)_metrics["fuzzy_ms"] < 400, $"{_metrics["fuzzy_ms"]} ms");
         _metrics["working_set_mb"] = Math.Round(Process.GetCurrentProcess().WorkingSet64 / 1048576.0, 1);
         GC.Collect();
