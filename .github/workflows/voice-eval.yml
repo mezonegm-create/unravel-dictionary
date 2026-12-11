@@ -6,6 +6,9 @@ name: Evaluate offline voices
 # licence can be checked. Results are uploaded as workflow artifacts.
 
 on:
+  push:
+    branches: ["fix/us-voice-*"]
+    paths: ["tools/voice_eval/**", ".github/workflows/voice-eval.yml"]
   workflow_dispatch:
     inputs:
       shortlist:
@@ -111,7 +114,7 @@ jobs:
       - name: Collect shortlisted models
         run: |
           mkdir -p work/short
-          for k in ${{ inputs.shortlist }}; do cp work/voices/$k.onnx work/voices/$k.onnx.json work/short/ ; done
+          for k in ${{ inputs.shortlist || 'en_US-ljspeech-high en_US-ljspeech-medium en_US-kristin-medium en_US-norman-medium en_US-john-medium' }}; do cp work/voices/$k.onnx work/voices/$k.onnx.json work/short/ ; done
           ls -la work/short
       - uses: actions/upload-artifact@v4
         with:
