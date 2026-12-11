@@ -31,7 +31,7 @@ env:
   OEWN_URL: https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025.xml.gz
   PIPER_TAG: 2023.11.14-2
   VOICE_UK: en/en_GB/cori/high/en_GB-cori-high
-  VOICE_US: en/en_US/ljspeech/high/en_US-ljspeech-high
+  VOICE_US: en/en_US/kathleen/medium/en_US-kathleen-medium
   HF_BASE: https://huggingface.co/rhasspy/piper-voices/resolve/main
 
 jobs:
@@ -118,27 +118,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download Piper engine (Windows and Linux) and voices
+      - name: Engine and British voice from the published 1.0.0 package; American voice from piper-voices
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          mkdir -p work/pkg/voices work/pkg/licenses work/linux
+          mkdir -p work/pkg work/linux work/prev
           cd work
-          curl -fL --retry 5 -o piper_windows.zip "https://github.com/rhasspy/piper/releases/download/$PIPER_TAG/piper_windows_amd64.zip"
+          # Keep the Piper engine, eSpeak data, licences and the British Cori voice byte-identical to 1.0.0.
+          gh release download v1.0.0 -R "$GITHUB_REPOSITORY" -p "Unravel-Voices-1.0.0.zip" -D prev
+          unzip -q prev/Unravel-Voices-1.0.0.zip -d pkg/
+          rm -f pkg/voices/en_US-ljspeech-high.*
+          echo "470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903  pkg/voices/en_GB-cori-high.onnx" | sha256sum -c -
           curl -fL --retry 5 -o piper_linux.tar.gz "https://github.com/rhasspy/piper/releases/download/$PIPER_TAG/piper_linux_x86_64.tar.gz"
-          unzip -q piper_windows.zip -d pkg/
           tar -xzf piper_linux.tar.gz -C linux
-          ls -la pkg pkg/piper | head -40
-          for v in "$VOICE_UK" "$VOICE_US"; do
-            n=$(basename "$v")
-            curl -fL --retry 5 -o "pkg/voices/$n.onnx" "$HF_BASE/$v.onnx"
-            curl -fL --retry 5 -o "pkg/voices/$n.onnx.json" "$HF_BASE/$v.onnx.json"
-            curl -fL --retry 5 -o "pkg/voices/$n.MODEL_CARD.txt" "$HF_BASE/$(dirname $v)/MODEL_CARD"
-            echo "== $n MODEL_CARD"; cat "pkg/voices/$n.MODEL_CARD.txt"
-          done
-          # Newer voice configs list multi-character phoneme keys that the 2023 engine rejects and never
-          # produces; remove only those keys (the British voice config has none and is left byte-identical).
+          v="$VOICE_US"; n=$(basename "$v")
+          curl -fL --retry 5 -o "pkg/voices/$n.onnx" "$HF_BASE/$v.onnx"
+          curl -fL --retry 5 -o "pkg/voices/$n.onnx.json" "$HF_BASE/$v.onnx.json"
+          curl -fL --retry 5 -o "pkg/voices/$n.MODEL_CARD.txt" "$HF_BASE/$(dirname $v)/MODEL_CARD"
+          echo "== $n MODEL_CARD"; cat "pkg/voices/$n.MODEL_CARD.txt"
+          # The American voice was trained by the current Piper with the diphthongs aɪ aʊ ɔɪ eɪ oʊ as single
+          # phonemes. Its config is converted to text-phoneme mode (diphthongs -> private-use characters);
+          # Unravel phonemises American English itself and passes the phonemes to the 2023 engine.
+          # The British voice config is not touched.
           n=$(basename "$VOICE_US")
-          python3 ../tools/voice_eval/fix_config.py "pkg/voices/$n.onnx.json" "pkg/voices/$n.onnx.json"
+          cp "pkg/voices/$n.onnx.json" "pkg/voices/$n.onnx.json.original"
+          python3 ../tools/voice_eval/make_text_config.py "pkg/voices/$n.onnx.json.original" "pkg/voices/$n.onnx.json"
+          mv "pkg/voices/$n.onnx.json.original" "pkg/licenses/$n.onnx.json.original"
           sha256sum pkg/voices/*
       - name: Collect licences
         run: |
@@ -163,16 +169,18 @@ jobs:
           cd work
           P=linux/piper/piper
           echo "Every word made clear. The quick brown fox jumps over the lazy dog." | $P --model pkg/voices/en_GB-cori-high.onnx --output_file uk.wav
-          echo "Every word made clear. The quick brown fox jumps over the lazy dog." | $P --model pkg/voices/en_US-ljspeech-high.onnx --output_file us.wav
+          N=$(basename "$VOICE_US")
+          echo "Every word made clear. The quick brown fox jumps over the lazy dog." | python3 ../tools/voice_eval/espeak_phonemize.py linux/piper/libespeak-ng.so.1 "$PWD/linux/piper" en-us | $P --model pkg/voices/$N.onnx --output_file us.wav
+          echo "love" | python3 ../tools/voice_eval/espeak_phonemize.py linux/piper/libespeak-ng.so.1 "$PWD/linux/piper" en-us | $P --model pkg/voices/$N.onnx --output_file us-love.wav
           echo "serendipity" | $P --model pkg/voices/en_GB-cori-high.onnx --length_scale 1.4 --output_file uk-slow.wav
           ls -l *.wav
           python3 - <<'EOF'
           import wave
-          for f in ("uk.wav", "us.wav", "uk-slow.wav"):
+          for f in ("uk.wav", "us.wav", "uk-slow.wav", "us-love.wav"):
               w = wave.open(f)
               d = w.getnframes() / w.getframerate()
               print(f, w.getframerate(), "Hz", round(d, 2), "s")
-              assert d > 0.5, f
+              assert d > (0.35 if f == "us-love.wav" else 0.5), f
           EOF
       - name: Package and upload to staging
         env:
@@ -182,5 +190,5 @@ jobs:
           cp ../docs/VOICES_README.txt pkg/README.txt 2>/dev/null || true
           (cd pkg && zip -r -9 ../unravel-voices.zip .)
           sha256sum unravel-voices.zip espeak-ng-source.zip
-          zip voice-samples.zip uk.wav us.wav uk-slow.wav
+          zip voice-samples.zip uk.wav us.wav uk-slow.wav us-love.wav
           gh release upload staging -R "$GITHUB_REPOSITORY" --clobber unravel-voices.zip espeak-ng-source.zip voice-samples.zip

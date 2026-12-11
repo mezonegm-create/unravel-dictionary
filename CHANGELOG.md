@@ -2,6 +2,18 @@
 
 All notable changes to Unravel are listed here. Versions follow [Semantic Versioning](https://semver.org/). Dictionary database versions (year.month.build) are listed separately because the dictionary can be updated on its own.
 
+## [1.0.1] — 2026-12
+
+### Fixed
+- American pronunciation: the US voice `en_US-ljspeech-high` was trained on British eSpeak phonemes (`"voice": "en"`), so it pronounced *schedule*, *car*, *tomato* the British way and compressed isolated words (“love” ≈ 0.2 s). Replaced by `en_US-kathleen-medium` (CC0 data; base model on Hi-Fi TTS, CC BY 4.0).
+- The new voice was trained by the current Piper with the diphthongs aɪ aʊ ɔɪ eɪ oʊ as single phonemes. Unravel now phonemises American English itself with the bundled eSpeak NG (`EspeakPhonemizer`) and passes the phonemes to the same Piper 2023.11.14-2 engine in text-phoneme mode.
+- Audio cache is versioned and keyed by voice; 1.0.0's cached audio is removed on first start.
+- American clips get a 60 ms lead-in so the first consonant is not swallowed when playback starts.
+- The installer removes the 1.0.0 American voice files when updating.
+
+### Unchanged
+- British voice `en_GB-cori-high` and its files (byte-identical), Piper engine, dictionary 2026.12.1, design, features, user data.
+
 ## [1.0.0] — 2026-12-11
 
 First public release.

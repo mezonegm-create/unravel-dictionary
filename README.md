@@ -92,7 +92,7 @@ Honest limits: CEFR levels are not included (no freely licensed list was found),
 | Accent | Voice | Trained on | Licence |
 |---|---|---|---|
 | UK (British English) | Piper `en_GB-cori-high` | LibriVox recordings (public domain) | public-domain data, MIT engine |
-| US (American English) | Piper `en_US-ljspeech-high` | LJ Speech (public domain) | public-domain data, MIT engine |
+| US (American English) | Piper `en_US-kathleen-medium` | OHF voice-datasets "Kathleen" (CC0), base model on Hi-Fi TTS (CC BY 4.0) | free to redistribute with attribution, MIT engine |
 
 Speech is generated on your computer by [Piper](https://github.com/rhasspy/piper) (MIT), which uses [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0) for phonemes. Generated audio is cached. If the voice engine cannot start, Unravel falls back to an installed Windows voice of the same accent, if there is one.
 

@@ -38,7 +38,7 @@ Drag the window by its blue frame. Resize it from any edge. Double-click the fra
 
 - **UK** and **US** buttons (or **Ctrl+1**, **Ctrl+2**) speak the headword; **Ctrl+R** repeats the last one.
 - *Settings → Pronunciation*: speed (slow to fast), which accent reads examples, automatic pronunciation when a word opens, test buttons, and clearing the audio cache.
-- The British voice (Cori) and the American voice (LJ Speech) are neural text-to-speech voices that run on your computer. They are not recordings of people. IPA is shown for each accent where the dictionary source has it.
+- The British voice (Cori) and the American voice (Kathleen) are neural text-to-speech voices that run on your computer. They are not recordings of people. IPA is shown for each accent where the dictionary source has it.
 
 ## 4. Floating lookup
 

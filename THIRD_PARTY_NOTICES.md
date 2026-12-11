@@ -18,7 +18,7 @@ Unravel includes or uses the following third-party components. Their licences ar
 | ONNX Runtime | bundled with Piper | MIT | Copyright (c) Microsoft Corporation |
 | eSpeak NG | bundled with Piper | GPL-3.0-or-later | eSpeak NG contributors — source code: `espeak-ng-source-GPL-3.0.zip` on the release page |
 | Piper voice `en_GB-cori-high` | piper-voices | see DATA_LICENSES.md | Bryce Beattie; training data public domain (LibriVox) |
-| Piper voice `en_US-ljspeech-high` | piper-voices | see DATA_LICENSES.md | Bryce Beattie; training data public domain (LJ Speech, Keith Ito) |
+| Piper voice `en_US-kathleen-medium` (since 1.0.1) | piper-voices | see DATA_LICENSES.md | Open Home Foundation voice-datasets (CC0); base model trained on Hi-Fi TTS reader 92 (NVIDIA, CC BY 4.0) |
 
 ## Data used to build the dictionary
 

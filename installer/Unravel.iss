@@ -2,7 +2,7 @@
 ; Build: ISCC.exe /DAppVersion=1.0.0 /DSourceDir=<published app folder> /DOutputDir=<dist> installer\Unravel.iss
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\out\Unravel"
@@ -63,6 +63,12 @@ Name: "{userstartup}\Unravel"; Filename: "{app}\Unravel.exe"; Parameters: "--tra
 
 [Run]
 Filename: "{app}\Unravel.exe"; Description: "Start Unravel now"; Flags: nowait postinstall skipifsilent
+
+[InstallDelete]
+; 1.0.1 replaced the American voice; remove the 1.0.0 model when updating over it.
+Type: files; Name: "{app}\speech\voices\en_US-ljspeech-high.onnx"
+Type: files; Name: "{app}\speech\voices\en_US-ljspeech-high.onnx.json"
+Type: files; Name: "{app}\speech\voices\en_US-ljspeech-high.MODEL_CARD.txt"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\speech"

@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Application version (e.g. 1.0.0)"
+        description: "Application version (e.g. 1.0.1)"
         required: true
-        default: "1.0.0"
+        default: "1.0.1"
       db_version:
         description: "Dictionary database version"
         required: true
@@ -19,7 +19,7 @@ on:
         default: false
       notes:
         description: "Release notes file in the repository"
-        default: "docs/RELEASE_NOTES_1.0.0.md"
+        default: "docs/RELEASE_NOTES_1.0.1.md"
 
 permissions:
   contents: write
@@ -39,7 +39,8 @@ jobs:
           for f in "Unravel-Setup-$V.exe" "Unravel-Portable-$V.zip" "Unravel-Source-$V.zip" "unravel-dictionary-$DBV.zip" \
                    "Unravel-Voices-$V.zip" "espeak-ng-source-GPL-3.0.zip" "SHA256SUMS.txt" \
                    "unravel-update-manifest.json" "Unravel-Demo-$V.mp4"; do
-            gh release download staging -R "$GITHUB_REPOSITORY" -p "$f"
+            # The demonstration video is optional (1.0.1 is a voice fix and has no new video).
+            gh release download staging -R "$GITHUB_REPOSITORY" -p "$f" || [ "$f" = "Unravel-Demo-$V.mp4" ]
           done
           cp "../release/$V/unravel-update-manifest.json.sig" .
           ls -l
@@ -48,7 +49,8 @@ jobs:
           pip install --quiet cryptography
           cd rel && sha256sum -c SHA256SUMS.txt --ignore-missing && cd ..
           python tools/release/verify_manifest.py rel
-          sha256sum rel/unravel-update-manifest.json.sig rel/Unravel-Demo-$V.mp4 >> rel/SHA256SUMS.txt
+          sha256sum rel/unravel-update-manifest.json.sig >> rel/SHA256SUMS.txt
+          if [ -f "rel/Unravel-Demo-$V.mp4" ]; then sha256sum "rel/Unravel-Demo-$V.mp4" >> rel/SHA256SUMS.txt; fi
           sed -i 's#rel/##' rel/SHA256SUMS.txt
           cat rel/SHA256SUMS.txt
       - name: Create the release

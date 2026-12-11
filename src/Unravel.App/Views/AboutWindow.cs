@@ -71,7 +71,7 @@ public sealed class AboutWindow : GlossyWindow
                 "• Open English WordNet (CC BY 4.0), incorporating Princeton WordNet 3.0 (WordNet 3.0 licence).",
                 "• Word frequencies for ranking: wordfreq by Robyn Speer (data CC BY-SA 4.0).",
                 "• Speech: Piper text-to-speech by Michael Hansen / Rhasspy (MIT), ONNX Runtime (MIT), espeak-ng phonemizer (GPL-3.0, separate program files; source available on the release page).",
-                "• Voices: en_GB-cori-high (trained on public-domain LibriVox recordings) and en_US-ljspeech-high (trained on the public-domain LJ Speech dataset), by Bryce Beattie, distributed in rhasspy/piper-voices.",
+                "• Voices: en_GB-cori-high by Bryce Beattie (trained on public-domain LibriVox recordings) and en_US-kathleen-medium (Open Home Foundation voice-datasets, CC0; base model trained on the Hi-Fi Multi-Speaker English TTS Dataset by NVIDIA, CC BY 4.0), distributed in rhasspy/piper-voices.",
                 "• Microsoft.Data.Sqlite and SQLite (public domain), .NET and WPF (MIT).",
                 "Full texts: THIRD_PARTY_NOTICES.md and DATA_LICENSES.md in the program folder.",
                 "Unravel is not affiliated with Oxford University Press or any other dictionary publisher. It contains no content from commercial dictionaries.",

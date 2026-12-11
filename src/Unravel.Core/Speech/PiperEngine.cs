@@ -20,20 +20,38 @@ public sealed record VoiceInfo(Accent Accent, string Name, string ModelPath, str
     /// <summary>eSpeak NG voice the model was trained with, from its .onnx.json (e.g. <c>en-us</c>).</summary>
     public string EspeakVoice => Config.Espeak;
 
-    private (int Rate, string Espeak)? _config;
-    private (int Rate, string Espeak) Config => _config ??= ReadConfig(ModelPath + ".json");
+    /// <summary>
+    /// Set when the voice config has an <c>unravel_phonemizer</c> section: Unravel then phonemises the text
+    /// itself (eSpeak voice + diphthong replacements) and Piper reads the phonemes in text mode.
+    /// </summary>
+    public string? PhonemizerVoice => Config.PhonVoice;
+    public IReadOnlyDictionary<string, string> PhonemeReplacements => Config.Merge;
 
-    private static (int, string) ReadConfig(string path)
+    private VoiceConfig? _config;
+    private VoiceConfig Config => _config ??= VoiceConfig.Read(ModelPath + ".json");
+
+    private sealed record VoiceConfig(int Rate, string Espeak, string? PhonVoice, IReadOnlyDictionary<string, string> Merge)
     {
-        try
+        public static VoiceConfig Read(string path)
         {
-            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
-            var r = doc.RootElement;
-            int rate = r.TryGetProperty("audio", out var a) && a.TryGetProperty("sample_rate", out var sr) ? sr.GetInt32() : 22050;
-            string esp = r.TryGetProperty("espeak", out var e) && e.TryGetProperty("voice", out var v) ? v.GetString() ?? "" : "";
-            return (rate, esp);
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
+                var r = doc.RootElement;
+                int rate = r.TryGetProperty("audio", out var a) && a.TryGetProperty("sample_rate", out var sr) ? sr.GetInt32() : 22050;
+                string esp = r.TryGetProperty("espeak", out var e) && e.TryGetProperty("voice", out var v) ? v.GetString() ?? "" : "";
+                string? phonVoice = null;
+                var merge = new Dictionary<string, string>();
+                if (r.TryGetProperty("unravel_phonemizer", out var u))
+                {
+                    phonVoice = u.TryGetProperty("espeak_voice", out var ev) ? ev.GetString() : esp;
+                    if (u.TryGetProperty("merge", out var m))
+                        foreach (var kv in m.EnumerateObject()) merge[kv.Name] = kv.Value.GetString() ?? "";
+                }
+                return new VoiceConfig(rate, esp, phonVoice, merge);
+            }
+            catch { return new VoiceConfig(22050, "", null, new Dictionary<string, string>()); }
         }
-        catch { return (22050, ""); }
     }
 }
 
@@ -69,8 +87,10 @@ public sealed class PiperEngine
         var voices = Path.Combine(speechDirectory, "voices");
         UkVoice = new VoiceInfo(Accent.UK, "Cori (British English)", Path.Combine(voices, "en_GB-cori-high.onnx"),
             "Synthesized British English voice (Piper model en_GB-cori-high, trained on public-domain LibriVox recordings)");
-        UsVoice = new VoiceInfo(Accent.US, "LJ (American English)", Path.Combine(voices, "en_US-ljspeech-high.onnx"),
-            "Synthesized American English voice (Piper model en_US-ljspeech-high, trained on the public-domain LJ Speech dataset)");
+        // 1.0.1: en_US-ljspeech-high was replaced. That model was trained on British (eSpeak "en") phonemes,
+        // so it said e.g. "schedule" the British way, and it squeezed single words to about 0.2 s.
+        UsVoice = new VoiceInfo(Accent.US, "Kathleen (American English)", Path.Combine(voices, "en_US-kathleen-medium.onnx"),
+            "Synthesized American English voice (Piper model en_US-kathleen-medium, trained on a CC0 dataset from the Open Home Foundation)");
     }
 
     public bool EngineAvailable => File.Exists(_piperExe);
@@ -117,6 +137,15 @@ public sealed class PiperEngine
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            var input = text;
+            if (voice.PhonemizerVoice != null)
+            {
+                // Newer voices: phonemise here (American eSpeak voice, diphthongs as single tokens);
+                // the voice's config puts Piper in text mode so it reads these phonemes directly.
+                var phonemizer = EspeakPhonemizer.Open(Path.GetDirectoryName(_piperExe)!);
+                input = phonemizer.Phonemize(text, voice.PhonemizerVoice, voice.PhonemeReplacements);
+                if (input.Length == 0) throw new InvalidOperationException("Nothing to pronounce.");
+            }
             var psi = new ProcessStartInfo
             {
                 FileName = _piperExe,
@@ -139,7 +168,7 @@ public sealed class PiperEngine
             using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start the speech engine.");
             var errTask = p.StandardError.ReadToEndAsync(ct);
             var outTask = p.StandardOutput.ReadToEndAsync(ct);
-            await p.StandardInput.WriteLineAsync(text.AsMemory(), ct).ConfigureAwait(false);
+            await p.StandardInput.WriteLineAsync(input.AsMemory(), ct).ConfigureAwait(false);
             p.StandardInput.Close();
             using (ct.Register(() => { try { if (!p.HasExited) p.Kill(true); } catch { } }))
                 await p.WaitForExitAsync(ct).ConfigureAwait(false);
@@ -149,12 +178,15 @@ public sealed class PiperEngine
             var wav = WavFile.Read(tmp);
             if (wav.SampleRate != voice.SampleRate)
                 throw new InvalidOperationException($"The speech engine wrote {wav.SampleRate} Hz audio but the voice is {voice.SampleRate} Hz.");
-            // Some voices start sounding at the very first sample; audio devices need a moment to start,
-            // which can swallow the first consonant. Such clips get a short lead-in. Clips that already
-            // begin with silence (the British voice) are left exactly as Piper wrote them.
-            var (start, _) = wav.SpeechSpan();
-            if (start < wav.SampleRate * wav.Channels / 100)
-                wav.WithSilencePadding(0.06, 0).Write(tmp);
+            // The American voice starts sounding at the very first sample; audio devices need a moment to
+            // start, which can swallow the first consonant, so its clips get a 60 ms lead-in. The British
+            // voice already begins with silence and its files are left exactly as Piper writes them.
+            if (accent == Accent.US)
+            {
+                var (start, _) = wav.SpeechSpan();
+                if (start < wav.SampleRate * wav.Channels / 100)
+                    wav.WithSilencePadding(0.06, 0).Write(tmp);
+            }
             if (File.Exists(path)) File.Delete(path);
             File.Move(tmp, path);
             return path;

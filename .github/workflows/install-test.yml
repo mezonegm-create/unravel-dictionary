@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        default: "1.0.0"
+        default: "1.0.1"
 
 permissions:
   contents: write
@@ -41,7 +41,7 @@ jobs:
           Check "Installer finishes without administrator rights (per-user)" ($p.ExitCode -eq 0) "exit code $($p.ExitCode), $([int]$sw.Elapsed.TotalSeconds) s"
           Check "Program installed to %LOCALAPPDATA%\Programs\Unravel" (Test-Path "$dir\Unravel.exe")
           Check "Dictionary database installed" (Test-Path "$dir\data\unravel-dictionary.db")
-          Check "Voice engine and both voices installed" ((Test-Path "$dir\speech\piper\piper.exe") -and (Test-Path "$dir\speech\voices\en_GB-cori-high.onnx") -and (Test-Path "$dir\speech\voices\en_US-ljspeech-high.onnx"))
+          Check "Voice engine and both voices installed" ((Test-Path "$dir\speech\piper\piper.exe") -and (Test-Path "$dir\speech\voices\en_GB-cori-high.onnx") -and (Test-Path "$dir\speech\voices\en_US-kathleen-medium.onnx") -and -not (Test-Path "$dir\speech\voices\en_US-ljspeech-high.onnx"))
           Check "Start-menu shortcut created" ((Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Unravel*.lnk").Count -gt 0)
           $size = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
           $r.Add("| INFO | Installed size | $([int]$size) MB |")

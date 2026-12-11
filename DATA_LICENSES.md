@@ -29,9 +29,12 @@ Both voices are **synthesized** by a neural text-to-speech model running on the 
 | Accent | Model | Training data | Licence | Author |
 |---|---|---|---|---|
 | UK (British English) | `en_GB-cori-high` | ~24 h of public-domain LibriVox audiobook recordings; trained from scratch | dataset: **public domain**; model distributed in [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) (repository licence: MIT) | Bryce Beattie |
-| US (American English) | `en_US-ljspeech-high` | **LJ Speech** dataset (Keith Ito); trained from scratch | dataset: **public domain**; model distributed in rhasspy/piper-voices (repository licence: MIT) | Bryce Beattie |
+| US (American English), since 1.0.1 | `en_US-kathleen-medium` | "Kathleen" recordings from the Open Home Foundation [voice-datasets](https://github.com/OHF-Voice/voice-datasets); fine-tuned from the `en_US-hifi_tts_92` base model, which was trained on reader 92 of the Hi-Fi Multi-Speaker English TTS Dataset (NVIDIA) | Kathleen dataset: **CC0**; Hi-Fi TTS dataset: **CC BY 4.0** (Bakhturina, Lavrukhin, Ginsburg and Zhang, *Hi-Fi Multi-Speaker English TTS Dataset*, Interspeech 2021); model distributed in rhasspy/piper-voices (repository licence: MIT) | Open Home Foundation / Piper contributors |
+| US in 1.0.0 (replaced) | `en_US-ljspeech-high` | LJ Speech dataset (public domain) | — | Bryce Beattie |
 
-The model cards are shipped next to the models (`*.MODEL_CARD.txt`). The two accents use two different models trained on two different speakers. No dialect-specific IPA was invented: IPA shown in entries comes only from the dictionary sources above.
+The model cards are shipped next to the models (`*.MODEL_CARD.txt`). The American voice's `.onnx.json` is converted for Unravel (text-phoneme mode, the five diphthongs mapped to private-use characters); the original file is kept as `licenses/en_US-kathleen-medium.onnx.json.original`.
+
+Why the American voice changed in 1.0.1: `en_US-ljspeech-high` was trained on British-English eSpeak phonemes (its config says `"voice": "en"`), so it pronounced words such as *schedule*, *car* and *tomato* the British way, and it compressed isolated words ("love" lasted about 0.2 s). The two accents use two different models trained on two different speakers. No dialect-specific IPA was invented: IPA shown in entries comes only from the dictionary sources above.
 
 ## 3. Speech engine (`speech/piper/`)
 
