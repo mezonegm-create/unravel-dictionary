@@ -1,7 +1,7 @@
 name: Publish release
 
 # Copies the tested files from the private "staging" draft into a public GitHub release.
-# The update manifest must already be signed offline (unravel-update-manifest.json.sig in staging).
+# The update manifest must already be signed offline: release/<version>/unravel-update-manifest.json.sig in the repository.
 on:
   workflow_dispatch:
     inputs:
@@ -38,9 +38,10 @@ jobs:
           mkdir rel && cd rel
           for f in "Unravel-Setup-$V.exe" "Unravel-Portable-$V.zip" "Unravel-Source-$V.zip" "unravel-dictionary-$DBV.zip" \
                    "Unravel-Voices-$V.zip" "espeak-ng-source-GPL-3.0.zip" "SHA256SUMS.txt" \
-                   "unravel-update-manifest.json" "unravel-update-manifest.json.sig" "Unravel-Demo-$V.mp4"; do
+                   "unravel-update-manifest.json" "Unravel-Demo-$V.mp4"; do
             gh release download staging -R "$GITHUB_REPOSITORY" -p "$f"
           done
+          cp "../release/$V/unravel-update-manifest.json.sig" .
           ls -l
       - name: Verify checksums and the manifest signature
         run: |

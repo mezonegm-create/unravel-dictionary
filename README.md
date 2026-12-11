@@ -50,6 +50,7 @@ From the [latest release](https://github.com/mezonegm-create/unravel-dictionary/
 | `Unravel-Source-1.0.0.zip` | Source code. |
 | `unravel-dictionary-2026.12.1.zip` | The dictionary database alone (already included in the installer and the portable version). |
 | `Unravel-Voices-1.0.0.zip` | The pronunciation engine and voices alone (already included). |
+| `Unravel-Demo-1.0.0.mp4` | Demonstration video of the real app (2 min 36 s). |
 | `espeak-ng-source-GPL-3.0.zip` | Source code of eSpeak NG, used by the voice engine (required by its GPL-3.0 licence). |
 | `SHA256SUMS.txt` | SHA-256 checksums of every file. |
 
@@ -59,7 +60,7 @@ From the [latest release](https://github.com/mezonegm-create/unravel-dictionary/
 Get-FileHash .\Unravel-Setup-1.0.0.exe -Algorithm SHA256
 ```
 
-Requirements: Windows 10 (version 1809 or later) or Windows 11, 64-bit; about 1 GB of disk space; 4 GB RAM recommended. Everything is included; .NET does not need to be installed.
+Requirements: Windows 10 (version 1809 or later) or Windows 11, 64-bit; about 600 MB of disk space; 4 GB RAM recommended. Everything is included; .NET does not need to be installed.
 
 More: [installation guide](docs/INSTALL.md) · [user manual](docs/USER_MANUAL.md)
 
@@ -72,7 +73,7 @@ More: [installation guide](docs/INSTALL.md) · [user manual](docs/USER_MANUAL.md
 
 ### Where floating lookup works
 
-Tested automatically: **Notepad** (the selection is read through Windows UI Automation). When a program does not expose its selection that way, Unravel briefly uses the standard copy command and then puts your clipboard back; this works in most browsers, Word, PDF readers and code editors, but those were not tested automatically. Programs that allow neither (some games, remote desktops, programs running as administrator when Unravel is not) cannot be read; Unravel then shows its search window instead. Unravel never records keystrokes and never injects code into other programs.
+Tested automatically on Windows: **Notepad** (selection read through Windows UI Automation), **Google Chrome** (UI Automation), **Microsoft Edge** and **Firefox** (copy fallback). When a program does not expose its selection, Unravel briefly uses the standard copy command and then puts your clipboard back; this should also work in Word, PDF readers and code editors, but those were not tested. Programs that allow neither (some games, remote desktops, programs running as administrator when Unravel is not) cannot be read; Unravel then shows its search window instead. Unravel never records keystrokes and never injects code into other programs.
 
 ## The dictionary data
 
@@ -114,7 +115,7 @@ Needs the .NET 10 SDK on Windows. The dictionary database and voices are downloa
 
 ## Test results
 
-Every build runs unit tests on Linux and Windows and an automated test of the real application on Windows (startup, window sizes, search, inflections, pronunciation, themes, zoom, learning tools, floating lookup over Notepad, backup and restore, update checks), once normally and once with the app blocked from the internet by Windows Firewall. Reports: [functional](docs/reports/FUNCTIONAL_TEST_REPORT.md) · [visual](docs/reports/VISUAL_TEST_REPORT.md) · [performance](docs/reports/PERFORMANCE_REPORT.md) · [final build report](docs/reports/FINAL_BUILD_REPORT.md).
+Every build runs unit tests on Linux and Windows and an automated test of the real application on Windows (startup, window sizes, search, inflections, pronunciation, themes, zoom, learning tools, floating lookup in Notepad, Edge, Chrome and Firefox, backup and restore, update checks), once normally and once with the app blocked from the internet by Windows Firewall. Version 1.0.0: **119 passed, 0 failed, 6 not testable on the build machine**; the installer and portable version passed all 14 install checks. Reports: [functional](docs/reports/FUNCTIONAL_TEST_REPORT.md) · [visual](docs/reports/VISUAL_TEST_REPORT.md) · [performance](docs/reports/PERFORMANCE_REPORT.md) · [installer](docs/reports/INSTALL_TEST_REPORT.md) · [final build report](docs/reports/FINAL_BUILD_REPORT.md). A [2½-minute demo video](https://github.com/mezonegm-create/unravel-dictionary/releases/download/v1.0.0/Unravel-Demo-1.0.0.mp4) recorded from the real app is attached to the release.
 
 ## Contributing
 

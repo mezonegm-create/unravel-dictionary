@@ -1,6 +1,6 @@
 # Installing Unravel
 
-Requirements: Windows 10 version 1809 or later, or Windows 11, 64-bit (x64). About 1 GB of free disk space. 4 GB RAM recommended. No other software is needed: the .NET runtime, the dictionary and the voices are all included.
+Requirements: Windows 10 version 1809 or later, or Windows 11, 64-bit (x64). About 600 MB of free disk space. 4 GB RAM recommended. No other software is needed: the .NET runtime, the dictionary and the voices are all included.
 
 ## Installer (recommended)
 

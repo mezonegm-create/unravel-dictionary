@@ -24,4 +24,4 @@ First public release.
 ### Known limitations
 - Not code-signed: Windows SmartScreen shows a warning on first run.
 - No CEFR levels; few usage notes and collocations; no recorded human pronunciations.
-- Floating lookup was tested automatically in Notepad only.
+- Floating lookup was tested automatically in Notepad, Microsoft Edge, Google Chrome and Firefox; not in Word or PDF readers.
