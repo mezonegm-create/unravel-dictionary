@@ -45,7 +45,7 @@ public sealed class DemoTour
     /// recording step can lay the same audio files under the silent screen video.</summary>
     private async Task Say(string text, Accent accent)
     {
-        var r = await Say(text, accent);
+        var r = await _w.SpeakAsync(text, accent);
         if (r == null || !File.Exists(r.File)) return;
         try
         {
