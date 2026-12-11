@@ -29,6 +29,7 @@ public sealed class DocSection
 
 public sealed class RenderedEntry
 {
+    public List<Hyperlink> MoreLinks { get; } = new();
     public FlowDocument Document { get; init; } = null!;
     public List<DocSection> Sections { get; } = new();
     public EntryData? Entry { get; init; }
@@ -145,7 +146,7 @@ public sealed class EntryRenderer
     // ------------------------------------------------------------------ entry
 
     public RenderedEntry Render(EntryData e, string? arrivedFrom = null, string? arrivedLabel = null, string? userNote = null,
-                                Accent exampleAccent = Accent.UK, string? banner = null)
+                                Accent exampleAccent = Accent.UK, string? banner = null, IReadOnlyList<FormRef>? alsoForms = null)
     {
         var doc = NewDocument();
         var result = new RenderedEntry { Document = doc, Entry = e };
@@ -162,6 +163,25 @@ public sealed class EntryRenderer
             p.SetResourceReference(TextElement.BackgroundProperty, "NoteBrush");
             p.Inlines.Add(new Run(arrivedFrom) { FontWeight = FontWeights.Bold });
             p.Inlines.Add(new Run($" is the {arrivedLabel}."));
+            doc.Blocks.Add(p);
+        }
+
+        if (alsoForms is { Count: > 0 })
+        {
+            var p = new Paragraph { FontSize = F * 0.85, Margin = new Thickness(0, 0, 0, F * 0.5), Padding = new Thickness(F * 0.5, F * 0.25, F * 0.5, F * 0.25) };
+            p.SetResourceReference(TextElement.BackgroundProperty, "NoteBrush");
+            p.Inlines.Add(new Run("Also: ") { FontWeight = FontWeights.Bold });
+            bool first = true;
+            foreach (var f in alsoForms.GroupBy(x => x.EntryId).Select(g => g.First()).Take(4))
+            {
+                if (!first) p.Inlines.Add(new Run(";  "));
+                first = false;
+                var idx = f.Label.LastIndexOf(" of ", StringComparison.Ordinal);
+                var kind = idx > 0 ? f.Label[..idx] : f.Label;
+                p.Inlines.Add(new Run($"{f.Form} is the {kind} of "));
+                p.Inlines.Add(Link(f.Headword, "#" + f.EntryId.ToString(CultureInfo.InvariantCulture), "ListLink"));
+            }
+            p.Inlines.Add(new Run("."));
             doc.Blocks.Add(p);
         }
 
@@ -271,7 +291,34 @@ public sealed class EntryRenderer
                 fp.Tag = "grammar";
                 defSection.Body.Add(fp);
             }
-            RenderSenses(defSection.Body, block.Senses, e.Word, exampleAccent);
+            var st = new SenseState();
+            const int cap = 12;
+            if (block.Senses.Count <= cap + 3)
+                RenderSenses(defSection.Body, block.Senses, e.Word, exampleAccent, st);
+            else
+            {
+                RenderSenses(defSection.Body, block.Senses.Take(cap), e.Word, exampleAccent, st);
+                var rest = block.Senses.Skip(cap).ToList();
+                var more = new Paragraph { Margin = new Thickness(F * 1.6, F * 0.4, 0, F * 0.4), FontFamily = (FontFamily)Application.Current.Resources["UiFont"], FontSize = F * 0.85 };
+                var link = new Hyperlink(new Run($"Show {rest.Count} more meanings ({block.PartOfSpeech}) \u25BE")) { Focusable = true };
+                link.SetResourceReference(FrameworkContentElement.StyleProperty, "ListLink");
+                var section = defSection;
+                var word = e.Word;
+                link.Click += (_, _) =>
+                {
+                    var blocks = new List<Block>();
+                    RenderSenses(blocks, rest, word, exampleAccent, st);
+                    Block after = more;
+                    foreach (var b in blocks) { doc.Blocks.InsertAfter(after, b); after = b; }
+                    var idx = section.Body.IndexOf(more);
+                    section.Body.InsertRange(idx + 1, blocks);
+                    section.Body.Remove(more);
+                    doc.Blocks.Remove(more);
+                };
+                more.Inlines.Add(link);
+                defSection.Body.Add(more);
+                result.MoreLinks.Add(link);
+            }
         }
         Commit(doc, defSection);
 
@@ -321,32 +368,42 @@ public sealed class EntryRenderer
 
     private static string Pretty(string tag) => tag.Replace('-', ' ');
 
-    private void RenderSenses(List<Block> body, List<Sense> senses, string headword, Accent exampleAccent)
+    private sealed class SenseState
     {
-        int n = 0;
-        string? currentParent = null;
-        char sub = 'a';
+        public int N;
+        public string? CurrentParent;
+        public char Sub = 'a';
+        public string? LastTopDefinition;
+    }
+
+    private void RenderSenses(List<Block> body, IEnumerable<Sense> senses, string headword, Accent exampleAccent, SenseState st)
+    {
         foreach (var s in senses)
         {
-            if (s.Parent != null && s.Parent != currentParent)
+            if (s.Parent != null && s.Parent != st.CurrentParent)
             {
-                n++;
-                currentParent = s.Parent;
-                sub = 'a';
-                var pp = new Paragraph { Margin = new Thickness(F * 1.6, F * 0.45, 0, F * 0.15), TextIndent = -F * 1.6 };
-                pp.Inlines.Add(new Run($"{n}.  ") { FontWeight = FontWeights.Bold, FontFamily = (FontFamily)Application.Current.Resources["UiFont"] });
-                AddLinkedText(pp.Inlines, s.Parent, null, headword);
-                body.Add(pp);
+                st.CurrentParent = s.Parent;
+                st.Sub = 'a';
+                if (s.Parent != st.LastTopDefinition)
+                {
+                    st.N++;
+                    var pp = new Paragraph { Margin = new Thickness(F * 1.6, F * 0.45, 0, F * 0.15), TextIndent = -F * 1.6 };
+                    pp.Inlines.Add(new Run($"{st.N}.  ") { FontWeight = FontWeights.Bold, FontFamily = (FontFamily)Application.Current.Resources["UiFont"] });
+                    AddLinkedText(pp.Inlines, s.Parent, null, headword);
+                    body.Add(pp);
+                    st.LastTopDefinition = s.Parent;
+                }
             }
             else if (s.Parent == null)
             {
-                currentParent = null;
-                n++;
+                st.CurrentParent = null;
+                st.N++;
+                st.LastTopDefinition = s.Definition;
             }
             bool isSub = s.Parent != null;
             double indent = isSub ? F * 3.0 : F * 1.6;
             var p = new Paragraph { Margin = new Thickness(indent, F * (isSub ? 0.2 : 0.45), 0, F * 0.15), TextIndent = -F * 1.4 };
-            var num = isSub ? $"{sub++})  " : $"{n}.  ";
+            var num = isSub ? $"{st.Sub++})  " : $"{st.N}.  ";
             p.Inlines.Add(new Run(num) { FontWeight = FontWeights.Bold, FontFamily = (FontFamily)Application.Current.Resources["UiFont"] });
             var labels = new List<string>();
             var codes = new List<string>();

@@ -1,0 +1,22 @@
+name: Bug report
+description: Something in Unravel does not work as expected
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: {label: Unravel version, description: "Menu → About Unravel", placeholder: "1.0.0"}
+    validations: {required: true}
+  - type: input
+    id: windows
+    attributes: {label: Windows version and display scaling, placeholder: "Windows 11 23H2, 150%"}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps to reproduce, placeholder: "1. Search for ...\n2. Click ...\n3. ..."}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: What you expected and what happened}
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes: {label: Log (optional), description: "%LOCALAPPDATA%\\Unravel\\unravel.log — remove anything private", render: text}

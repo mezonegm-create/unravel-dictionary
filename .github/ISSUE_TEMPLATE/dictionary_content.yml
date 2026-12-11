@@ -1,0 +1,18 @@
+name: Dictionary content problem
+description: A wrong or missing definition, example, pronunciation or word
+labels: [dictionary-data]
+body:
+  - type: input
+    id: word
+    attributes: {label: Word or phrase}
+    validations: {required: true}
+  - type: textarea
+    id: problem
+    attributes: {label: What is wrong or missing?}
+    validations: {required: true}
+  - type: input
+    id: dbversion
+    attributes: {label: Dictionary database version, description: "Menu → About Unravel"}
+  - type: markdown
+    attributes:
+      value: "Most content comes from Wiktionary. Please do not paste text from commercial dictionaries; they are copyrighted and cannot be used."

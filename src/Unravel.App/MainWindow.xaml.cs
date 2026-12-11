@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         _suggestTimer.Stop();
         SourceInitialized += (_, _) => WindowHelper.EnableWorkAreaMaximize(this);
         Loaded += OnLoaded;
+        Viewer.SizeChanged += (_, _) => Dispatcher.BeginInvoke(UpdateAdaptiveLayout, DispatcherPriority.Background);
         Closing += OnClosing;
         StateChanged += (_, _) => UpdateMaximizeGlyph();
         PreviewKeyDown += OnPreviewKeyDown;
@@ -166,13 +167,58 @@ public partial class MainWindow : Window
         else HotkeyText.Text = "Floating lookup shortcut is off";
     }
 
+    private double _appliedZoom = 1.0;
+    private bool _tight;
+    private double _tightSaved;
+
     public void ApplyAppearance()
     {
         var s = AppServices.Settings;
         ThemeManager.Apply(s.Theme);
         ZoomRoot.LayoutTransform = Math.Abs(s.InterfaceZoom - 1.0) < 0.001 ? Transform.Identity : new ScaleTransform(s.InterfaceZoom, s.InterfaceZoom);
+        if (Math.Abs(s.InterfaceZoom - _appliedZoom) > 0.001)
+        {
+            // A larger interface needs a larger window: grow it (within the screen) so the reading area stays usable.
+            if (s.InterfaceZoom > _appliedZoom && WindowState == WindowState.Normal && !IsFullScreen && IsLoaded)
+            {
+                var wa = WindowHelper.WorkAreaAt(this, new Point(Left + Width / 2, Top + Height / 2));
+                double w = Math.Min(wa.Width, Math.Max(Width, 1000 * s.InterfaceZoom * 0.92));
+                double h = Math.Min(wa.Height, Math.Max(Height, 900 * s.InterfaceZoom * 0.92));
+                Width = w;
+                Height = h;
+                Left = Math.Max(wa.Left, Math.Min(Left, wa.Right - w));
+                Top = Math.Max(wa.Top, Math.Min(Top, wa.Bottom - h));
+            }
+            _appliedZoom = s.InterfaceZoom;
+        }
         _renderer = null;
         if (_current != null) _ = ShowStateAsync(_current, push: false, keepScroll: true);
+    }
+
+    /// <summary>
+    /// Keeps the reading area usable when the window is short (small screens, large interface zoom):
+    /// secondary rows (brand line, section shortcuts, captions) are hidden until there is room again.
+    /// </summary>
+    private void UpdateAdaptiveLayout()
+    {
+        double viewer = Viewer.ActualHeight;
+        if (!_tight && viewer < 220)
+        {
+            _tightSaved = BrandLine.ActualHeight + SectionChips.ActualHeight + VoiceCaption.ActualHeight;
+            _tight = true;
+            BrandLine.Visibility = Visibility.Collapsed;
+            SectionChips.Visibility = Visibility.Collapsed;
+            VoiceCaption.Visibility = Visibility.Collapsed;
+            StatusText.Visibility = HotkeyText.Visibility = Visibility.Collapsed;
+        }
+        else if (_tight && viewer - _tightSaved - 60 > 260)
+        {
+            _tight = false;
+            if (!AppServices.Settings.CompactMode) { BrandLine.Visibility = Visibility.Visible; HotkeyText.Visibility = Visibility.Visible; }
+            SectionChips.Visibility = Visibility.Visible;
+            VoiceCaption.Visibility = Visibility.Visible;
+            StatusText.Visibility = Visibility.Visible;
+        }
     }
 
     public void ApplyLookupSettings()
@@ -260,7 +306,8 @@ public partial class MainWindow : Window
         _current = state;
         _entry = entry;
         var accent = AppServices.Settings.ExampleAccent == "US" ? Accent.US : Accent.UK;
-        _rendered = Renderer.Render(entry, state.ArrivedFrom, state.ArrivedLabel, AppServices.User.GetNote(entry.Word), accent, state.Banner);
+        var also = state.ArrivedFrom == null && AppServices.Search != null ? AppServices.Search.AlsoFormOf(entry.Word, entry.Id) : null;
+        _rendered = Renderer.Render(entry, state.ArrivedFrom, state.ArrivedLabel, AppServices.User.GetNote(entry.Word), accent, state.Banner, also);
         ShowDocument(_rendered.Document, null, entry);
         BuildChips();
         FavoriteButton.IsChecked = AppServices.User.IsFavorite(entry.Word);

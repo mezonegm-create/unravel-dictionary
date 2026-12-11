@@ -216,7 +216,14 @@ public sealed class SelfTest
 
     private async Task Inflections()
     {
-        foreach (var (form, head) in new[] { ("went", "go"), ("running", "run"), ("children", "child"), ("better", "better"), ("colour", "color"), ("organisation", "organization"), ("color", "color"), ("organization", "organization") })
+        await _w.SubmitSearchAsync("running");
+        await Wait(150);
+        Expect("Search", "'running' shows its own entry and links to 'run' (present participle)",
+            _w.CurrentEntry?.Word == "running" && DocText().Contains("present participle of run"), "opened " + _w.CurrentEntry?.Word);
+        await _w.SubmitSearchAsync("saw");
+        await Wait(150);
+        Expect("Search", "'saw' (tool) also links to 'see' (past tense)", DocText().Contains("past tense of see"), "opened " + _w.CurrentEntry?.Word);
+        foreach (var (form, head) in new[] { ("went", "go"), ("mice", "mouse"), ("children", "child"), ("better", "better"), ("colour", "color"), ("organisation", "organization"), ("color", "color"), ("organization", "organization") })
         {
             await _w.SubmitSearchAsync(form);
             await Wait(150);

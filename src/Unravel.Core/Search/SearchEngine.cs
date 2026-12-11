@@ -73,13 +73,19 @@ public sealed class SearchEngine
         var key = TextNormalizer.Key(text);
         if (key.Length == 0) return null;
         var exact = _db.FindExact(key);
+        var forms = _db.ResolveForm(key);
         if (exact.Count > 0)
         {
             // prefer the spelling that matches case exactly (Polish vs polish)
             var e = exact.FirstOrDefault(x => x.Headword == TextNormalizer.Clean(text)) ?? exact[0];
+            var other = forms.Where(f => f.EntryId != e.Id).ToList();
+            if (other.Count > 0 && IsMinorComparedTo(e.Id, other[0].EntryId))
+            {
+                var f0 = other[0];
+                return new SearchHit(f0.EntryId, f0.Headword, IsVariant(f0.Label) ? MatchKind.Variant : MatchKind.Inflection, f0.Label);
+            }
             return new SearchHit(e.Id, e.Headword, MatchKind.Exact, "", e.Zipf);
         }
-        var forms = _db.ResolveForm(key);
         if (forms.Count > 0)
         {
             var f = forms[0];
@@ -87,6 +93,35 @@ public sealed class SearchEngine
         }
         return null;
     }
+
+    /// <summary>Sense labels that mark a meaning as marginal for a learner.</summary>
+    public static readonly HashSet<string> MinorTags = new(StringComparer.Ordinal)
+    {
+        "obsolete", "archaic", "dated", "rare", "dialectal", "nonstandard", "regional", "historical", "proscribed",
+        "Scotland", "Northern-England", "Ireland", "uncommon", "nonce-word", "humorous",
+    };
+
+    /// <summary>
+    /// True when a headword that is also an inflected form (went, mice) should open its base entry instead:
+    /// all its own senses are archaic/rare/regional, or it has at most two senses while the base has five or more.
+    /// </summary>
+    private bool IsMinorComparedTo(int entryId, int baseId)
+    {
+        var e = _db.GetEntry(entryId);
+        if (e == null) return true;
+        var senses = e.AllSenses().ToList();
+        if (senses.Count == 0 || senses.All(s => s.Tags != null && s.Tags.Any(MinorTags.Contains))) return true;
+        if (senses.Count <= 2)
+        {
+            var b = _db.GetEntry(baseId);
+            if (b != null && b.AllSenses().Count() >= 5) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Other entries this exact headword is an inflection or variant of ("saw" → past tense of "see").</summary>
+    public List<FormRef> AlsoFormOf(string headword, int entryId) =>
+        _db.ResolveForm(TextNormalizer.Key(headword)).Where(f => f.EntryId != entryId).GroupBy(f => f.EntryId).Select(g => g.First()).Take(4).ToList();
 
     private static bool IsVariant(string label) =>
         label.StartsWith("alternative", StringComparison.OrdinalIgnoreCase) || label.Contains("spelling", StringComparison.OrdinalIgnoreCase) ||
