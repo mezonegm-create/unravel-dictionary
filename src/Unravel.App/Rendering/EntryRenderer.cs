@@ -10,7 +10,7 @@ using Unravel.Core.Speech;
 
 namespace Unravel.App.Rendering;
 
-public sealed class RenderOptions
+public sealed class EntryRenderOptions
 {
     public double FontSize { get; init; } = 23;
     public double LineSpacing { get; init; } = 1.5;
@@ -41,13 +41,13 @@ public sealed class RenderedEntry
 public sealed class EntryRenderer
 {
     private readonly SearchEngine? _search;
-    private readonly RenderOptions _o;
+    private readonly EntryRenderOptions _o;
 
     public event Action<string>? WordClicked;
     public event Action<string, Accent>? SpeakRequested;
     public event Action<string>? ToggleSection;
 
-    public EntryRenderer(SearchEngine? search, RenderOptions options)
+    public EntryRenderer(SearchEngine? search, EntryRenderOptions options)
     {
         _search = search;
         _o = options;

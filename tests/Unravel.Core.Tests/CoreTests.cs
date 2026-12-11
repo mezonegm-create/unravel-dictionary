@@ -23,7 +23,7 @@ public class NormalizerTests
     {
         var t = TextNormalizer.Tokens("A strong, deep love.").ToList();
         Assert.Equal(new[] { "A", "strong", "deep", "love" }, t.Select(x => x.Word));
-        Assert.Equal(16, t[3].Start);
+        Assert.Equal(15, t[3].Start);
     }
 
     [Fact]

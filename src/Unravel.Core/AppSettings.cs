@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Unravel.Core;
 
-public sealed class WindowState
+public sealed class WindowPlacement
 {
     public double Left { get; set; } = double.NaN;
     public double Top { get; set; } = double.NaN;
@@ -23,8 +23,8 @@ public sealed class AppSettings
     public double ReadingWidth { get; set; } = 0;             // 0 = fill the window, else max width in px
     public bool CompactMode { get; set; }
     public bool AlwaysOnTop { get; set; }
-    public WindowState Window { get; set; } = new();
-    public WindowState CompactWindow { get; set; } = new();
+    public WindowPlacement Window { get; set; } = new();
+    public WindowPlacement CompactWindow { get; set; } = new();
 
     // Pronunciation
     public double SpeechSpeed { get; set; } = 1.0;            // 0.5–1.5
@@ -50,7 +50,7 @@ public sealed class AppSettings
 
     [JsonIgnore] public string? FilePath { get; private set; }
 
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
 
     public static AppSettings Load(string path)
     {

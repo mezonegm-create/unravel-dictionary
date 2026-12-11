@@ -187,7 +187,7 @@ public partial class MainWindow : Window
         {
             if (_renderer != null) return _renderer;
             var s = AppServices.Settings;
-            _renderer = new EntryRenderer(AppServices.Search, new RenderOptions { FontSize = s.ReadingFontSize, LineSpacing = s.LineSpacing, ReadingWidth = s.ReadingWidth });
+            _renderer = new EntryRenderer(AppServices.Search, new EntryRenderOptions { FontSize = s.ReadingFontSize, LineSpacing = s.LineSpacing, ReadingWidth = s.ReadingWidth });
             _renderer.WordClicked += w => _ = NavigateAsync(w);
             _renderer.SpeakRequested += (t, a) => _ = SpeakAsync(t, a);
             _renderer.ToggleSection += ToggleSection;
