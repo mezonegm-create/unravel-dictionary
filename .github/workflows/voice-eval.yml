@@ -60,6 +60,8 @@ jobs:
             curl -fsSL --retry 5 -o "cards/$key.MODEL_CARD.txt" "$HF_BASE/$(dirname $path)/MODEL_CARD" || echo "no card" > "cards/$key.MODEL_CARD.txt"
             cp "voices/$key.onnx.json" "cards/$key.onnx.json"
           done < keys.txt
+          # Newer configs carry multi-character phoneme entries the 2023 engine rejects; strip them
+          for f in voices/*.onnx.json; do python3 ../tools/voice_eval/fix_config.py "$f" "$f" voices/en_GB-cori-high.onnx.json; done
           # The shipped American model with American (en-us) phonemes instead of the 'en' its config names
           cp voices/en_US-ljspeech-high.onnx voices/X_ljspeech-high-enus.onnx
           python3 -c "import json;d=json.load(open('voices/en_US-ljspeech-high.onnx.json'));d['espeak']['voice']='en-us';json.dump(d,open('voices/X_ljspeech-high-enus.onnx.json','w'))"
@@ -88,7 +90,7 @@ jobs:
           ls wav | wc -l
       - name: Transcribe with Whisper (intelligibility check)
         run: |
-          pip install faster-whisper==1.1.1 requests
+          pip install faster-whisper==1.1.1 "av<14" requests
           cd work && python3 ../tools/voice_eval/transcribe.py wav transcripts.json > transcripts.txt; tail -40 transcripts.txt
       - name: Summary table
         run: |
@@ -123,6 +125,7 @@ jobs:
           for k in ${{ inputs.shortlist || 'en_US-ljspeech-high en_US-ljspeech-medium en_US-kristin-medium en_US-norman-medium en_US-john-medium' }}; do cp work/voices/$k.onnx work/voices/$k.onnx.json work/short/ ; done
           ls -la work/short
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: voice-eval-results
           path: |
