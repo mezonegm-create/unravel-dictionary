@@ -1,0 +1,58 @@
+name: Publish release
+
+# Copies the tested files from the private "staging" draft into a public GitHub release.
+# The update manifest must already be signed offline (unravel-update-manifest.json.sig in staging).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Application version (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+      db_version:
+        description: "Dictionary database version"
+        required: true
+        default: "2026.12.1"
+      prerelease:
+        description: "Mark as pre-release (use when any critical test failed)"
+        type: boolean
+        default: false
+      notes:
+        description: "Release notes file in the repository"
+        default: "docs/RELEASE_NOTES_1.0.0.md"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      V: ${{ inputs.version }}
+      DBV: ${{ inputs.db_version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the tested files from staging
+        run: |
+          mkdir rel && cd rel
+          for f in "Unravel-Setup-$V.exe" "Unravel-Portable-$V.zip" "Unravel-Source-$V.zip" "unravel-dictionary-$DBV.zip" \
+                   "Unravel-Voices-$V.zip" "espeak-ng-source-GPL-3.0.zip" "SHA256SUMS.txt" \
+                   "unravel-update-manifest.json" "unravel-update-manifest.json.sig" "Unravel-Demo-$V.mp4"; do
+            gh release download staging -R "$GITHUB_REPOSITORY" -p "$f"
+          done
+          ls -l
+      - name: Verify checksums and the manifest signature
+        run: |
+          pip install --quiet cryptography
+          cd rel && sha256sum -c SHA256SUMS.txt --ignore-missing && cd ..
+          python tools/release/verify_manifest.py rel
+          sha256sum rel/unravel-update-manifest.json.sig rel/Unravel-Demo-$V.mp4 >> rel/SHA256SUMS.txt
+          sed -i 's#rel/##' rel/SHA256SUMS.txt
+          cat rel/SHA256SUMS.txt
+      - name: Create the release
+        run: |
+          flag=""
+          if [ "${{ inputs.prerelease }}" = "true" ]; then flag="--prerelease"; fi
+          gh release create "v$V" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Unravel $V" \
+            --notes-file "${{ inputs.notes }}" $flag rel/*

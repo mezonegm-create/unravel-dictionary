@@ -178,6 +178,7 @@ jobs:
           if (Test-Path evidence) {
             Compress-Archive -Path evidence/* -DestinationPath test-evidence.zip -Force
             gh release upload staging -R $env:GITHUB_REPOSITORY --clobber test-evidence.zip
+            Get-ChildItem evidence/video/*.mp4 -ErrorAction SilentlyContinue | ForEach-Object { gh release upload staging -R $env:GITHUB_REPOSITORY --clobber $_.FullName }
           }
 
       # ------------------------------------------------------------------ packaging
