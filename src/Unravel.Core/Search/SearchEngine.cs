@@ -89,8 +89,8 @@ public sealed class SearchEngine
     }
 
     private static bool IsVariant(string label) =>
-        label.StartsWith("alternative", StringComparison.Ordinal) || label.StartsWith("British", StringComparison.Ordinal) ||
-        label.StartsWith("American", StringComparison.Ordinal);
+        label.StartsWith("alternative", StringComparison.OrdinalIgnoreCase) || label.Contains("spelling", StringComparison.OrdinalIgnoreCase) ||
+        label.Contains(" form of ", StringComparison.OrdinalIgnoreCase) && !label.StartsWith("comparative", StringComparison.Ordinal);
 
     /// <summary>Fast suggestions while the user types (prefix + resolved form).</summary>
     public List<SearchHit> Suggest(string text, int limit = 12)

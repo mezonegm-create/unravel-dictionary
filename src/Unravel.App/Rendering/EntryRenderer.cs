@@ -349,8 +349,22 @@ public sealed class EntryRenderer
             var num = isSub ? $"{sub++})  " : $"{n}.  ";
             p.Inlines.Add(new Run(num) { FontWeight = FontWeights.Bold, FontFamily = (FontFamily)Application.Current.Resources["UiFont"] });
             var labels = new List<string>();
-            if (s.Tags != null) labels.AddRange(s.Tags.Select(Pretty));
+            var codes = new List<string>();
+            if (s.Tags != null)
+                foreach (var t in s.Tags)
+                {
+                    var code = t switch { "countable" => "C", "uncountable" => "U", "transitive" => "T", "intransitive" => "I", _ => null };
+                    if (code != null) codes.Add(code);
+                    else if (t != "usually") labels.Add(Pretty(t));
+                }
             if (s.Topics != null) labels.AddRange(s.Topics.Take(2).Select(Pretty));
+            if (codes.Count > 0)
+            {
+                var c = new Run("[" + string.Join(", ", codes) + "] ") { FontSize = F * 0.8, FontFamily = (FontFamily)Application.Current.Resources["UiFont"] };
+                c.SetResourceReference(TextElement.ForegroundProperty, "MutedBrush");
+                c.ToolTip = "C = countable, U = uncountable, T = transitive, I = intransitive";
+                p.Inlines.Add(c);
+            }
             if (labels.Count > 0)
             {
                 var t = new Run("(" + string.Join(", ", labels.Distinct()) + ") ") { FontStyle = FontStyles.Italic, FontSize = F * 0.85 };

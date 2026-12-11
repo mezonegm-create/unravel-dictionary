@@ -1,0 +1,187 @@
+name: Build, test and package
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      selftest:
+        description: "Run the full application self-test with screenshots (online and offline)"
+        type: boolean
+        default: true
+      video:
+        description: "Record the demonstration video"
+        type: boolean
+        default: false
+      package:
+        description: "Build installer, portable and source packages (uploaded to the private staging draft)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  VERSION: "1.0.0"
+
+jobs:
+  core-tests:
+    name: Core library tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Unit tests
+        run: dotnet test tests/Unravel.Core.Tests -c Release --logger "console;verbosity=normal"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Database pipeline test on the fixture data
+        run: |
+          pip install -r tools/dbbuild/requirements.txt
+          python tools/dbbuild/build_db.py --wiktionary tools/dbbuild/tests/fixtures/kaikki-sample.jsonl --oewn tools/dbbuild/tests/fixtures/oewn-sample.xml --out /tmp/t.db --min-zipf 1
+          python tools/dbbuild/validate_db.py /tmp/t.db --expect love,go --expect-forms went:go,organisation:organization
+      - name: Dependency vulnerability check
+        run: dotnet list src/Unravel.Core package --vulnerable --include-transitive
+
+  windows:
+    name: Windows build, application self-test and packaging
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build
+        run: dotnet build src/Unravel.App -c Release
+      - name: Unit tests (Windows)
+        run: dotnet test tests/Unravel.Core.Tests -c Release
+      - name: Dependency vulnerability check
+        run: dotnet list src/Unravel.App package --vulnerable --include-transitive
+      - name: Publish self-contained x64 application
+        run: dotnet publish src/Unravel.App -c Release -r win-x64 --self-contained true -o out/Unravel
+      - name: Download dictionary database and voices (from the private staging draft)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download staging -R $env:GITHUB_REPOSITORY -p dictionary-db.zip -p unravel-voices.zip -p espeak-ng-source.zip -D res
+          Expand-Archive res/dictionary-db.zip -DestinationPath res/db
+          New-Item -ItemType Directory -Force out/Unravel/data, out/Unravel/speech | Out-Null
+          Copy-Item res/db/unravel-dictionary.db out/Unravel/data/
+          Expand-Archive res/unravel-voices.zip -DestinationPath out/Unravel/speech
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, DATA_LICENSES.md, README.md -Destination out/Unravel/ -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force out/Unravel/docs | Out-Null
+          Copy-Item docs/USER_MANUAL.md out/Unravel/docs/ -ErrorAction SilentlyContinue
+          Get-ChildItem out/Unravel | Format-Table Name, Length
+          "{0:N1} MB" -f ((Get-ChildItem out/Unravel -Recurse | Measure-Object Length -Sum).Sum / 1MB)
+      - name: Tests against the real database (benchmarks)
+        shell: pwsh
+        run: |
+          $env:UNRAVEL_DB = (Resolve-Path out/Unravel/data/unravel-dictionary.db).Path
+          $env:UNRAVEL_BENCH_OUT = "$PWD/evidence/core-benchmark.txt"
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          dotnet test tests/Unravel.Core.Tests -c Release --filter RealDatabaseTests
+          Get-Content evidence/core-benchmark.txt
+      - name: Screen information
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::AllScreens | Format-List
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; "resolution set" } catch { "Set-DisplayResolution not available: $_" }
+          [System.Windows.Forms.Screen]::PrimaryScreen | Format-List
+      - name: Application self-test (online)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.selftest }}
+        shell: pwsh
+        run: |
+          $p = Start-Process out/Unravel/Unravel.exe -ArgumentList "--selftest", "$PWD/evidence/online", "--data-dir", "$PWD/evidence/online-data" -PassThru -Wait
+          "exit code: $($p.ExitCode)"
+          Get-Content evidence/online/selftest-report.md -ErrorAction SilentlyContinue | Select-Object -First 400
+          if (Test-Path evidence/online-data/unravel.log) { Get-Content evidence/online-data/unravel.log | Select-Object -Last 60 }
+      - name: Application self-test (network blocked by Windows Firewall)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.selftest }}
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path out/Unravel/Unravel.exe).Path
+          $piper = (Resolve-Path out/Unravel/speech/piper/piper.exe).Path
+          New-NetFirewallRule -DisplayName "Unravel offline test" -Direction Outbound -Program $exe -Action Block | Out-Null
+          New-NetFirewallRule -DisplayName "Unravel offline test piper" -Direction Outbound -Program $piper -Action Block | Out-Null
+          $p = Start-Process $exe -ArgumentList "--selftest", "$PWD/evidence/offline", "--data-dir", "$PWD/evidence/offline-data" -PassThru -Wait
+          "exit code: $($p.ExitCode)"
+          Remove-NetFirewallRule -DisplayName "Unravel offline test" | Out-Null
+          Remove-NetFirewallRule -DisplayName "Unravel offline test piper" | Out-Null
+          Get-Content evidence/offline/selftest-report.md -ErrorAction SilentlyContinue | Select-String -Pattern "PASS|FAIL|NOT TESTED" | Select-Object -First 12
+      - name: Record demonstration video
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.video }}
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null; $env:Path += ";C:\ProgramData\chocolatey\bin" }
+          New-Item -ItemType Directory -Force evidence/video | Out-Null
+          $psi = New-Object System.Diagnostics.ProcessStartInfo "ffmpeg", "-y -f gdigrab -framerate 30 -draw_mouse 1 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 23 evidence/video/demo.mkv"
+          $psi.RedirectStandardInput = $true
+          $psi.UseShellExecute = $false
+          $ff = [System.Diagnostics.Process]::Start($psi)
+          Start-Sleep 2
+          $p = Start-Process out/Unravel/Unravel.exe -ArgumentList "--demo", "--data-dir", "$PWD/evidence/demo-data" -PassThru -Wait
+          Start-Sleep 1
+          $ff.StandardInput.Write("q")
+          $ff.WaitForExit(30000) | Out-Null
+          ffmpeg -y -i evidence/video/demo.mkv -c copy -movflags +faststart evidence/video/Unravel-Demo-1.0.0.mp4
+          Remove-Item evidence/video/demo.mkv
+          Get-ChildItem evidence/video
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unravel-test-evidence
+          path: evidence/
+          retention-days: 30
+      - name: Share evidence with the staging draft
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          if (Test-Path evidence) {
+            Compress-Archive -Path evidence/* -DestinationPath test-evidence.zip -Force
+            gh release upload staging -R $env:GITHUB_REPOSITORY --clobber test-evidence.zip
+          }
+
+      # ------------------------------------------------------------------ packaging
+      - name: Build installer (Inno Setup)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package }}
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /DAppVersion=$env:VERSION /DSourceDir="$PWD\out\Unravel" /DOutputDir="$PWD\dist" installer\Unravel.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Portable, source and resource packages, checksums and update manifest
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = $env:VERSION
+          "Unravel portable edition. Personal data is stored in the UserData folder next to Unravel.exe." | Set-Content out/Unravel/portable.txt
+          Compress-Archive -Path out/Unravel -DestinationPath "dist/Unravel-Portable-$v.zip" -CompressionLevel Optimal
+          Remove-Item out/Unravel/portable.txt
+          git archive --format=zip --prefix="Unravel-Source-$v/" -o "dist/Unravel-Source-$v.zip" HEAD
+          $dbv = python -c "import sqlite3;print(sqlite3.connect('out/Unravel/data/unravel-dictionary.db').execute(\"select value from meta where key='db_version'\").fetchone()[0])"
+          Compress-Archive -Path out/Unravel/data/unravel-dictionary.db -DestinationPath "dist/unravel-dictionary-$dbv.zip" -CompressionLevel Optimal
+          Copy-Item res/unravel-voices.zip "dist/Unravel-Voices-$v.zip"
+          Copy-Item res/espeak-ng-source.zip "dist/espeak-ng-source-GPL-3.0.zip"
+          python tools/release/make_manifest.py --dist dist --version $v --db-version $dbv --db out/Unravel/data/unravel-dictionary.db --tag "v$v" --out dist/unravel-update-manifest.json
+          Push-Location dist
+          Get-ChildItem -File | Where-Object Name -ne "SHA256SUMS.txt" | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.Name -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+          Pop-Location
+          Get-ChildItem dist | Format-Table Name, @{n="MB";e={"{0:N1}" -f ($_.Length/1MB)}}
+          gh release upload staging -R $env:GITHUB_REPOSITORY --clobber (Get-ChildItem dist -File).FullName

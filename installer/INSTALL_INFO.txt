@@ -1,0 +1,23 @@
+Unravel — Advanced English Dictionary
+Every Word Made Clear.
+
+Created by Moaz Negm. Copyright (c) 2026 Moaz Negm.
+Free and open source software. Application code: MIT License.
+
+What will be installed
+  * The Unravel program (includes its own .NET runtime — nothing else to install)
+  * The English–English dictionary database (172,000+ headwords, works offline)
+    Content from Wiktionary (CC BY-SA 4.0) and Open English WordNet (CC BY 4.0)
+  * Two offline pronunciation voices: British English and American English.
+    Both are synthesized by the Piper neural text-to-speech engine on your computer.
+
+Privacy
+  Unravel has no ads, no tracking and no account. Everything works offline.
+  The internet is used only if you choose "Check for updates".
+
+Disk space: about 1 GB.
+
+This software is provided "as is", without warranty of any kind. See LICENSE,
+THIRD_PARTY_NOTICES.md and DATA_LICENSES.md in the installation folder.
+
+Unravel is not affiliated with Oxford University Press or any other dictionary publisher.

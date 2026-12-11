@@ -10,3 +10,5 @@
 {"word":"chunk","lang_code":"en","pos":"noun","sounds":[{"ipa":"/tʃʌŋk/"}],"senses":[{"glosses":["A part of something that has been separated."],"examples":[{"text":"She cut a chunk of bread.","type":"example"}]}]}
 {"word":"Paris","lang_code":"en","pos":"name","senses":[{"glosses":["The capital of France."]}]}
 {"word":"zzyzx","lang_code":"en","pos":"noun","senses":[{"glosses":["A rare made-up thing."]}]}
+{"word":"organization","lang_code":"en","pos":"noun","senses":[{"glosses":["A group of people with a shared purpose."],"tags":["countable"],"examples":[{"text":"1999, J. Smith, A Book: the organization was large.","type":"quotation"},{"text":"She works for a charity organization.","type":"example"}]}]}
+{"word":"organisation","lang_code":"en","pos":"noun","senses":[{"glosses":["Non-Oxford British English standard spelling of organization."],"tags":["countable"]}]}

@@ -392,7 +392,7 @@ public class RealDatabaseTests
             report.AppendLine($"{w}: lookup+decode_ms={sw.Elapsed.TotalMilliseconds:F1} pos={e.Pos.Count} senses={e.AllSenses().Count()} " +
                               $"uk={(e.Pron?.Uk?.FirstOrDefault() ?? "-")} us={(e.Pron?.Us?.FirstOrDefault() ?? "-")}");
         }
-        foreach (var (form, head) in new[] { ("went", "go"), ("running", "run"), ("children", "child"), ("better", "good"), ("colour", "colour"), ("organisation", "organisation") })
+        foreach (var (form, head) in new[] { ("went", "go"), ("running", "run"), ("children", "child"), ("better", "good"), ("colour", "color"), ("organisation", "organization") })
         {
             var hit = s.Resolve(form);
             report.AppendLine($"resolve {form} -> {hit?.Headword} ({hit?.Kind} {hit?.Note})");

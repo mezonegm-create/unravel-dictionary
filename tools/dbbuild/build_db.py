@@ -83,6 +83,8 @@ FORM_LABELS = [
 SKIP_FORM_TAGS = {"table-tags", "inflection-template", "canonical", "romanization", "class",
                   "obsolete", "archaic", "dialectal", "nonstandard", "misspelling", "rare"}
 
+CITATION = re.compile(r"^(c\. )?\d{3,4}(s)?[,:\-–]")
+VARIANT_GLOSS = re.compile(r"^(?:(?:.*?)\b(?:spelling|form|variant)s? of) ([A-Za-z\u00C0-\u024F' \-]+?)\.?$", re.IGNORECASE)
 ALLOWED_CHARS = re.compile(r"^[A-Za-zÀ-ɏ' .\-]+$")
 
 
@@ -158,6 +160,8 @@ class Survey:
         self.abbrev = set()
         self.all_old = {}                  # word -> bool (all real senses obsolete/archaic)
         self.form_of = defaultdict(list)   # form -> [(base, label)]
+        self.variant_senses = Counter()    # word -> real senses that only say "X spelling of Y"
+        self.variant_targets = defaultdict(list)  # word -> [(target, label)]
         self.alt_of = defaultdict(list)    # variant -> [(base, label)]
         self.records = 0
 
@@ -192,6 +196,14 @@ def survey(path):
             if pos in EXCLUDED_POS or not sense_is_real(s):
                 continue
             real += 1
+            vm = VARIANT_GLOSS.match(clean((s.get("glosses") or [""])[-1]))
+            if vm:
+                gloss = clean(s["glosses"][-1]).rstrip(".")
+                target = clean(vm.group(1))
+                prefix = gloss[: gloss.lower().rfind(" of ")].strip()
+                if target and target != word and len(prefix) < 80:
+                    sv.variant_senses[word] += 1
+                    sv.variant_targets[word].append((target, prefix[:1].lower() + prefix[1:] if not prefix[:2].isupper() else prefix))
             if not tags & {"obsolete", "archaic"}:
                 old = False
             if "idiomatic" in tags or "idioms" in scats:
@@ -245,6 +257,9 @@ def select_headwords(sv, wn, args):
         if not word_ok(word):
             reasons["rejected: characters"] += 1
             continue
+        if sv.variant_senses.get(word, 0) >= n and any(t in sv.real_senses and t != word for t, _ in sv.variant_targets[word]):
+            reasons["merged into another headword: spelling/form variant (kept as a redirect)"] += 1
+            continue
         kind = classify(word, sv)
         zf = z(word)
         multi = " " in word or "-" in word.strip("-")
@@ -295,6 +310,10 @@ def select_headwords(sv, wn, args):
 # ---------------------------------------------------------------------------
 # Pass 2: build entries
 # ---------------------------------------------------------------------------
+UK_TAGS = {"Received-Pronunciation", "UK", "British", "Southern-England", "Standard-Southern-British", "England"}
+US_TAGS = {"General-American", "US", "American"}
+
+
 def pick_ipa(sounds):
     uk, us, other = [], [], []
     for s in sounds or []:
@@ -303,17 +322,20 @@ def pick_ipa(sounds):
             continue
         ipa = clean(ipa)
         tags = set(s.get("tags") or [])
-        if tags & {"Received-Pronunciation", "UK", "British", "Southern-England", "Standard-Southern-British"}:
-            target = uk
-        elif tags & {"General-American", "US", "American"}:
-            target = us
-        elif not tags:
-            target = other
-        else:
-            continue  # other regional accents are not shown as UK/US
-        if ipa not in target and len(target) < 3:
-            target.append(ipa)
-    return uk, us, other
+        targets = []
+        if tags & UK_TAGS:
+            targets.append(uk)
+        if tags & US_TAGS:
+            targets.append(us)
+        if not tags:
+            targets.append(other)
+        for target in targets:
+            if ipa not in target:
+                target.append(ipa)
+    def tidy(lst):
+        phonemic = [x for x in lst if x.startswith("/")]
+        return (phonemic or lst)[:3]
+    return tidy(uk), tidy(us), tidy(other)
 
 
 def hyphenation(rec):
@@ -365,7 +387,7 @@ def build_sense(s, word):
     quotes = []
     for e in s.get("examples") or []:
         t = clean(e.get("text", ""))
-        if not t or len(t) < 3:
+        if not t or len(t) < 3 or CITATION.match(t):
             continue
         if e.get("type") == "quotation" or e.get("ref"):
             if len(t) <= 220:
@@ -434,7 +456,7 @@ class EntryBuilder:
             if not form or form == self.word or tags & SKIP_FORM_TAGS:
                 continue
             if "alternative" in tags:
-                if form not in self.alt:
+                if form not in self.alt and word_ok(form) and (" " in form) == (" " in self.word) and "notes" not in form.lower():
                     self.alt.append(form)
                 continue
             lab = form_label(tags)
@@ -469,8 +491,8 @@ class EntryBuilder:
         self.src.add("O")
         if not self.blocks:
             self.blocks = wn.pos_blocks(self.word)
-        self.syn += wn.synonyms(self.word)
-        self.ant += wn.antonyms(self.word)
+        self.syn = wn.synonyms(self.word) + self.syn
+        self.ant = wn.antonyms(self.word) + self.ant
         if not self.ipa_uk and not self.ipa_us:
             uk, us = wn.pron(self.word)
             self.ipa_uk += uk[:2]
@@ -689,14 +711,38 @@ def main():
         for base, lab in targets:
             if base in ids and form != base:
                 form_rows.add((norm_key(form), form, ids[base], f"{lab} of {base}"))
+    for form, targets in sv.variant_targets.items():
+        if form in ids:
+            continue
+        for base, lab in targets:
+            if base in ids:
+                form_rows.add((norm_key(form), form, ids[base], f"{lab} of {base}"))
     for form, targets in sv.alt_of.items():
         for base, lab in targets:
             if base in ids and form != base:
                 form_rows.add((norm_key(form), form, ids[base], f"{lab} of {base}"))
-    # never shadow a real headword with an identical form row pointing to itself
-    form_rows = sorted(r for r in form_rows if r[0])
+    # one row per (form, headword): keep the most informative label, merge past tense + past participle
+    priority = ["past tense", "past participle", "present participle", "third-person singular", "plural",
+                "comparative", "superlative"]
+    best = {}
+    for fn, form, eid, label in form_rows:
+        if not fn:
+            continue
+        key = (fn, eid)
+        kind = label.rsplit(" of ", 1)[0]
+        rank = priority.index(kind) if kind in priority else len(priority) + (0 if "spelling" in kind else 1)
+        best.setdefault(key, []).append((rank, form, label, kind))
+    form_rows = []
+    for (fn, eid), lst in best.items():
+        lst.sort()
+        rank, form, label, kind = lst[0]
+        kinds = {k for _, _, _, k in lst}
+        if {"past tense", "past participle"} <= kinds:
+            label = "past tense and past participle of " + label.rsplit(" of ", 1)[1]
+        form_rows.append((fn, form, eid, label))
+    form_rows.sort()
     con.executemany("INSERT INTO forms VALUES (?,?,?,?)", form_rows)
-    stats["inflection_mappings"] = sum(1 for r in form_rows if not r[3].startswith(("alternative", "British", "American")))
+    stats["inflection_mappings"] = sum(1 for r in form_rows if r[3].rsplit(" of ", 1)[0] in priority or r[3].startswith("past tense and"))
     stats["spelling_variant_mappings"] = len(form_rows) - stats["inflection_mappings"]
     head_norms = {r[2] for r in rows}
     stats["distinct_inflected_forms"] = len({r[0] for r in form_rows if r[0] not in head_norms})

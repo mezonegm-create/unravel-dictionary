@@ -402,4 +402,39 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- Glossy dialog window (used by GlossyWindow) -->
+    <Style x:Key="GlossyWindowStyle" TargetType="Window">
+        <Setter Property="WindowStyle" Value="None" />
+        <Setter Property="AllowsTransparency" Value="True" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Window">
+                    <Grid Margin="8">
+                        <Border CornerRadius="30" Background="#40000000" Margin="2,5,2,-2">
+                            <Border.Effect>
+                                <BlurEffect Radius="10" />
+                            </Border.Effect>
+                        </Border>
+                        <Border CornerRadius="28" BorderThickness="3" Background="{DynamicResource FrameBrush}" BorderBrush="{DynamicResource FrameBorderBrush}">
+                            <DockPanel>
+                                <Grid x:Name="PART_TitleBar" DockPanel.Dock="Top" Margin="22,12,14,6" Background="Transparent">
+                                    <TextBlock Text="{TemplateBinding Title}" Style="{StaticResource DialogTitle}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,60,0" />
+                                    <Button Style="{StaticResource GlossyButton}" Content="&#xE8BB;" HorizontalAlignment="Right" Command="{x:Static SystemCommands.CloseWindowCommand}"
+                                            ToolTip="Close" AutomationProperties.Name="Close" />
+                                </Grid>
+                                <Border CornerRadius="18" Background="{DynamicResource ReadingBackground}" BorderBrush="#FF1D4E92" BorderThickness="2" Margin="16,2,16,16" Padding="18,14">
+                                    <ContentPresenter TextElement.Foreground="{DynamicResource ReadingForeground}" />
+                                </Border>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>
