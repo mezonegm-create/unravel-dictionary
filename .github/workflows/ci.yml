@@ -124,6 +124,9 @@ jobs:
         run: |
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null; $env:Path += ";C:\ProgramData\chocolatey\bin" }
           New-Item -ItemType Directory -Force evidence/video | Out-Null
+          # Clean desktop for the recording: minimise the runner's console and any other windows.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Sleep 2
           $psi = New-Object System.Diagnostics.ProcessStartInfo "ffmpeg", "-y -f gdigrab -framerate 30 -draw_mouse 1 -i desktop -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 23 evidence/video/demo.mkv"
           $psi.RedirectStandardInput = $true
           $psi.UseShellExecute = $false

@@ -702,11 +702,13 @@ public sealed class SelfTest
         GC.Collect();
         await Task.Delay(500);
         _metrics["managed_heap_mb"] = Math.Round(GC.GetTotalMemory(true) / 1048576.0, 1);
+        // Idle = nothing happening for a while: let background JIT tiering and GC finish first, then measure 10 s.
+        await Task.Delay(6000);
         var cpuStart = Process.GetCurrentProcess().TotalProcessorTime;
-        await Task.Delay(3000);
-        var cpu = (Process.GetCurrentProcess().TotalProcessorTime - cpuStart).TotalMilliseconds / 3000.0 / Environment.ProcessorCount * 100;
+        await Task.Delay(10000);
+        var cpu = (Process.GetCurrentProcess().TotalProcessorTime - cpuStart).TotalMilliseconds / 10000.0 / Environment.ProcessorCount * 100;
         _metrics["idle_cpu_percent"] = Math.Round(cpu, 2);
-        Expect("Performance", "Low idle CPU", cpu < 3, $"{cpu:F2}%");
+        Expect("Performance", "Low idle CPU (10 s with the window open, after 6 s settling)", cpu < 1, $"{cpu:F2}% of all {Environment.ProcessorCount} CPUs");
     }
 
     // ------------------------------------------------------------------ report

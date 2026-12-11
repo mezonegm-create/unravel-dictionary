@@ -39,7 +39,52 @@ public sealed class DemoTour
         await Pause(1200);
     }
 
-    private void Caption(string text) => _w.SetStatus("DEMO · " + text);
+    private Window? _caption;
+    private System.Windows.Controls.TextBlock? _captionText;
+
+    /// <summary>Large caption beside the window, so the video explains each step.</summary>
+    private void Caption(string text)
+    {
+        _w.SetStatus(text);
+        if (_caption == null)
+        {
+            _captionText = new System.Windows.Controls.TextBlock
+            {
+                Foreground = System.Windows.Media.Brushes.White, FontSize = 30, TextWrapping = TextWrapping.Wrap,
+                FontFamily = new System.Windows.Media.FontFamily("Segoe UI Semibold"), LineHeight = 40,
+            };
+            _caption = new Window
+            {
+                WindowStyle = WindowStyle.None, AllowsTransparency = true, Topmost = true, ShowActivated = false,
+                ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize, IsHitTestVisible = false, Focusable = false,
+                Background = System.Windows.Media.Brushes.Transparent, SizeToContent = SizeToContent.Height,
+                Content = new System.Windows.Controls.Border
+                {
+                    CornerRadius = new CornerRadius(18), Padding = new Thickness(28, 22, 28, 24),
+                    Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(225, 16, 48, 110)),
+                    BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 207, 64)),
+                    BorderThickness = new Thickness(0, 0, 0, 5),
+                    Child = _captionText,
+                },
+            };
+        }
+        _captionText!.Text = text;
+        var left = _w.Left;
+        var area = SystemParameters.WorkArea;
+        if (left - area.Left >= 340)
+        {
+            _caption.Width = Math.Min(430, left - area.Left - 40);
+            _caption.Left = area.Left + 20;
+            _caption.Top = _w.Top + 120;
+        }
+        else
+        {
+            _caption.Width = Math.Min(900, area.Width - 40);
+            _caption.Left = area.Left + (area.Width - _caption.Width) / 2;
+            _caption.Top = area.Bottom - 150;
+        }
+        if (!_caption.IsVisible) _caption.Show();
+    }
 
     /// <summary>Speaks like the UK/US buttons do and logs when each sound started, so the
     /// recording step can lay the same audio files under the silent screen video.</summary>
@@ -73,6 +118,9 @@ public sealed class DemoTour
     {
         try { File.Delete(Path.Combine(AppServices.Paths.DataDirectory, "demo-audio.txt")); } catch { }
         for (int i = 0; i < 600 && !_w.IndexReady; i++) await Task.Delay(100);
+        // Keep the mouse pointer away from the reading area so hover previews do not pop up in the video.
+        var wa = SystemParameters.WorkArea;
+        Native.SetCursorPos((int)(wa.Right - 40), (int)(wa.Bottom - 40));
         await Pause(2500);
         Caption("Unravel starts with the Word of the Day in a large, comfortable window");
         await Pause(3500);
