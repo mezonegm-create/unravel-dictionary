@@ -17,6 +17,7 @@ Report date: 2026-12-11. Everything below was built and tested on GitHub-hosted 
 | Headwords | 171,639 (170,602 distinct spellings ignoring capitals) |
 | Demo video | PASS — 2 min 36 s, 1920×1080, with the pronunciations the app played (`Unravel-Demo-1.0.0.mp4`) |
 | Release type | Stable release (no critical test failed) |
+| Check for updates against the published release | PASS — signature verified, "Unravel is up to date" |
 
 ## Requirements checklist
 
@@ -42,12 +43,12 @@ Report date: 2026-12-11. Everything below was built and tested on GitHub-hosted 
 | Audible voice quality | NOT TESTED | CI machines have no speakers; files generated and measured; samples in `voice-samples.zip` |
 | Instant search, autocomplete, prefix, phrases, idioms, phrasal verbs, fuzzy, variants, inflections, full text | PASS | Search checks (went→go, running, children→child, better, colour→color, organisation→organization, mice→mouse, saw) |
 | Clickable words, quick preview, back/forward, previous/next word, history | PASS | Navigation checks |
-| Floating lookup with global shortcut, selected text via UI Automation, clipboard fallback, tray | PASS | Notepad, Microsoft Edge, Google Chrome, Firefox |
+| Floating lookup with global shortcut, selected text via UI Automation, clipboard fallback, tray | PASS | Notepad, Microsoft Edge, Google Chrome, Firefox (Firefox failed once in 6 runs: in the extra run after publishing, firewall-blocked pass; the popup did not appear) |
 | Lookup in Microsoft Word and PDF readers | NOT TESTED | not installed on the CI machine |
 | Hover and double-click lookup | NOT TESTED | optional, need a real mouse |
 | Favourites, lists, notes, history, word of the day, random word, flashcards (SRS), quizzes, progress, CSV, backup/restore | PASS | Learning and Personal checks, unit tests |
 | Themes (classic, dark, warm, high contrast) and accessibility names | PASS | screenshots `30-theme-*` |
-| Free update system (GitHub Releases), app and dictionary separately, SHA-256, signed manifest, atomic install, rollback, user data separate | PASS | unit tests (signature, tampering, checksum, install, rollback, corrupt file, personal data untouched); manifest signed offline |
+| Free update system (GitHub Releases), app and dictionary separately, SHA-256, signed manifest, atomic install, rollback, user data separate | PASS | after publishing, the installed app read the live v1.0.0 release, verified its signature and reported "Unravel is up to date" (`docs/screenshots/update-check.png`); unit tests (signature, tampering, checksum, install, rollback, corrupt file, personal data untouched); manifest signed offline |
 | No telemetry, ads or accounts; no secrets in the repository | PASS | network only on update checks; signing key kept offline |
 | Installer, portable, source, checksums | PASS | `Unravel-Setup-1.0.0.exe`, `Unravel-Portable-1.0.0.zip`, `Unravel-Source-1.0.0.zip`, `SHA256SUMS.txt` |
 | Code signing | NOT SIGNED | no certificate (paid); SmartScreen warning documented |
