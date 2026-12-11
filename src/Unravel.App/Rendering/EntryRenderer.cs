@@ -606,7 +606,7 @@ public sealed class EntryRenderer
             {
                 var p = new Paragraph { Margin = new Thickness(F * 0.6, F * 0.05, 0, F * 0.05) };
                 p.Inlines.Add(Link(hit.Headword, "#" + hit.Id.ToString(CultureInfo.InvariantCulture), "ListLink"));
-                if (hit.Note.Length > 0)
+                if (hit.Note.Length > 0 && hit.Kind != MatchKind.Fuzzy)
                 {
                     var n = new Run("   " + hit.Note) { FontStyle = FontStyles.Italic, FontSize = F * 0.8 };
                     n.SetResourceReference(TextElement.ForegroundProperty, "MutedBrush");
