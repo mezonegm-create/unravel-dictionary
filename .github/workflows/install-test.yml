@@ -1,0 +1,79 @@
+name: Installer and portable test
+
+# Installs the packaged Unravel-Setup from the private staging draft on a clean Windows runner,
+# starts it, uninstalls it, and checks the portable zip. Writes install-test-report.md to staging.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  install:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      V: ${{ inputs.version }}
+    steps:
+      - name: Download packages
+        shell: pwsh
+        run: |
+          gh release download staging -R $env:GITHUB_REPOSITORY -p "Unravel-Setup-$env:V.exe" -p "Unravel-Portable-$env:V.zip" -p "SHA256SUMS.txt"
+          Get-ChildItem
+      - name: Test
+        shell: pwsh
+        run: |
+          $r = New-Object System.Collections.Generic.List[string]
+          function Check($name, $ok, $detail = "") { $script:r.Add("| $(if ($ok) {'PASS'} else {'FAIL'}) | $name | $detail |"); if (-not $ok) { $script:failed = $true } }
+          $failed = $false
+          # checksums
+          foreach ($line in Get-Content SHA256SUMS.txt) {
+            $h, $n = $line -split "  ", 2
+            if (Test-Path $n) { Check "SHA-256 of $n matches SHA256SUMS.txt" ((Get-FileHash $n -Algorithm SHA256).Hash.ToLower() -eq $h) }
+          }
+          # silent per-user install
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process ".\Unravel-Setup-$env:V.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/LOG=install.log" -PassThru -Wait
+          $dir = Join-Path $env:LOCALAPPDATA "Programs\Unravel"
+          Check "Installer finishes without administrator rights (per-user)" ($p.ExitCode -eq 0) "exit code $($p.ExitCode), $([int]$sw.Elapsed.TotalSeconds) s"
+          Check "Program installed to %LOCALAPPDATA%\Programs\Unravel" (Test-Path "$dir\Unravel.exe")
+          Check "Dictionary database installed" (Test-Path "$dir\data\unravel-dictionary.db")
+          Check "Voice engine and both voices installed" ((Test-Path "$dir\speech\piper\piper.exe") -and (Test-Path "$dir\speech\voices\en_GB-cori-high.onnx") -and (Test-Path "$dir\speech\voices\en_US-ljspeech-high.onnx"))
+          Check "Start-menu shortcut created" ((Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Unravel*.lnk").Count -gt 0)
+          $size = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+          $r.Add("| INFO | Installed size | $([int]$size) MB |")
+          # start the installed app
+          $app = Start-Process "$dir\Unravel.exe" -PassThru
+          Start-Sleep 12
+          $app.Refresh()
+          Check "Installed app starts and shows its window" ((-not $app.HasExited) -and $app.MainWindowTitle -like "*Unravel*") "window title: $($app.MainWindowTitle)"
+          Check "Personal data folder created in %LOCALAPPDATA%\Unravel" (Test-Path "$env:LOCALAPPDATA\Unravel")
+          if (-not $app.HasExited) { $app.CloseMainWindow() | Out-Null; Start-Sleep 3; if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force } }
+          Get-Process Unravel -ErrorAction SilentlyContinue | Stop-Process -Force
+          # uninstall
+          $un = Get-ChildItem $dir -Filter "unins*.exe" | Select-Object -First 1
+          $u = Start-Process $un.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
+          Start-Sleep 5
+          Check "Uninstaller removes the program" (($u.ExitCode -eq 0) -and -not (Test-Path "$dir\Unravel.exe")) "exit code $($u.ExitCode)"
+          Check "Uninstall keeps personal data" (Test-Path "$env:LOCALAPPDATA\Unravel")
+          # portable
+          Expand-Archive "Unravel-Portable-$env:V.zip" -DestinationPath portable
+          $pdir = "portable\Unravel"
+          Check "Portable zip contains Unravel.exe and portable.txt" ((Test-Path "$pdir\Unravel.exe") -and (Test-Path "$pdir\portable.txt"))
+          $pa = Start-Process "$pdir\Unravel.exe" -PassThru
+          Start-Sleep 12
+          $pa.Refresh()
+          Check "Portable app starts" ((-not $pa.HasExited) -and $pa.MainWindowTitle -like "*Unravel*")
+          Check "Portable app keeps its data in the UserData folder beside it" ((Test-Path "$pdir\UserData") -and (Get-ChildItem "$pdir\UserData").Count -gt 0)
+          if (-not $pa.HasExited) { $pa.CloseMainWindow() | Out-Null; Start-Sleep 3 }
+          Get-Process Unravel -ErrorAction SilentlyContinue | Stop-Process -Force
+          $sig = Get-AuthenticodeSignature "Unravel-Setup-$env:V.exe"
+          $r.Add("| INFO | Code signature of the installer | $($sig.Status) (Unravel is not code-signed) |")
+          $head = @("# Installer and portable test", "", "Windows runner: $([Environment]::OSVersion.VersionString), $(Get-Date -AsUTC -Format u)", "", "| Result | Check | Detail |", "|---|---|---|")
+          ($head + $r) | Set-Content -Encoding utf8 install-test-report.md
+          Get-Content install-test-report.md
+          gh release upload staging -R $env:GITHUB_REPOSITORY --clobber install-test-report.md
+          if ($failed) { exit 1 }
