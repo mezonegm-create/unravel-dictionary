@@ -36,6 +36,7 @@ public sealed class DemoTour
         }
         await Pause(700);
         await _w.SubmitSearchAsync();
+        _w.SuggestPopup.IsOpen = false;
         await Pause(1200);
     }
 
@@ -218,6 +219,34 @@ public sealed class DemoTour
             _w.ApplyAppearance();
             await Pause(1700);
         }
+        Caption("Settings: text size, line spacing, themes, voices, lookup shortcut, privacy and backups");
+        var settings = new SettingsWindow(_w) { Owner = _w };
+        settings.Show();
+        await Pause(3500);
+        settings.Tabs.SelectedIndex = 1;
+        await Pause(3500);
+        settings.Tabs.SelectedIndex = 2;
+        await Pause(3500);
+        settings.Tabs.SelectedIndex = 4;
+        await Pause(3000);
+        settings.Close();
+        Caption("Full-screen reading mode (F11)");
+        await _w.NavigateAsync("knowledge");
+        await Pause(800);
+        _w.ToggleFullScreen();
+        await Pause(4000);
+        _w.ToggleFullScreen();
+        await Pause(1000);
+        Caption("Compact mode for a smaller window");
+        _w.ApplyCompact(true, save: false);
+        await Pause(3500);
+        _w.ApplyCompact(false, save: false);
+        await Pause(1000);
+        Caption("Random word and Word of the Day for discovery");
+        await _w.ShowRandomWordAsync();
+        await Pause(3000);
+        await _w.ShowWordOfTheDayAsync();
+        await Pause(3000);
         Caption("Check for Updates (optional, uses GitHub Releases)");
         var up = new UpdateWindow(_w) { Owner = _w };
         up.Show();

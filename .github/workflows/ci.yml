@@ -134,7 +134,6 @@ jobs:
           $videoStart = [DateTime]::UtcNow
           Start-Sleep 2
           $p = Start-Process out/Unravel/Unravel.exe -ArgumentList "--demo", "--data-dir", "$PWD/evidence/demo-data" -PassThru -Wait
-          Start-Sleep 1
           $ff.StandardInput.Write("q")
           $ff.WaitForExit(30000) | Out-Null
           # Lay the pronunciations the app played (it logged start time and WAV file) under the silent screen video.
@@ -204,11 +203,15 @@ jobs:
           Compress-Archive -Path out/Unravel -DestinationPath "dist/Unravel-Portable-$v.zip" -CompressionLevel Optimal
           Remove-Item out/Unravel/portable.txt
           git archive --format=zip --prefix="Unravel-Source-$v/" -o "dist/Unravel-Source-$v.zip" HEAD
-          $dbv = python -c "import sqlite3;print(sqlite3.connect('out/Unravel/data/unravel-dictionary.db').execute(\"select value from meta where key='db_version'\").fetchone()[0])"
+          $ErrorActionPreference = "Stop"
+          $dbv = (python tools/release/db_version.py out/Unravel/data/unravel-dictionary.db).Trim()
+          if (-not $dbv) { throw "could not read db_version" }
+          "Dictionary database version: $dbv"
           Compress-Archive -Path out/Unravel/data/unravel-dictionary.db -DestinationPath "dist/unravel-dictionary-$dbv.zip" -CompressionLevel Optimal
           Copy-Item res/unravel-voices.zip "dist/Unravel-Voices-$v.zip"
           Copy-Item res/espeak-ng-source.zip "dist/espeak-ng-source-GPL-3.0.zip"
           python tools/release/make_manifest.py --dist dist --version $v --db-version $dbv --db out/Unravel/data/unravel-dictionary.db --tag "v$v" --out dist/unravel-update-manifest.json
+          if ($LASTEXITCODE -ne 0) { throw "manifest failed" }
           Push-Location dist
           Get-ChildItem -File | Where-Object Name -ne "SHA256SUMS.txt" | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.Name -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt

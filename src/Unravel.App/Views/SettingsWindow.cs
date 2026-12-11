@@ -13,6 +13,8 @@ public sealed class SettingsWindow : GlossyWindow
 {
     private readonly MainWindow _main;
 
+    public TabControl Tabs { get; }
+
     public SettingsWindow(MainWindow main)
     {
         _main = main;
@@ -23,6 +25,7 @@ public sealed class SettingsWindow : GlossyWindow
         MinHeight = 480;
         ResizeMode = ResizeMode.CanResize;
         var tabs = new TabControl { FontSize = 16 };
+        Tabs = tabs;
         tabs.Items.Add(new TabItem { Header = "Reading", Content = Scroll(ReadingTab()) });
         tabs.Items.Add(new TabItem { Header = "Pronunciation", Content = Scroll(SpeechTab()) });
         tabs.Items.Add(new TabItem { Header = "Floating lookup", Content = Scroll(LookupTab()) });
