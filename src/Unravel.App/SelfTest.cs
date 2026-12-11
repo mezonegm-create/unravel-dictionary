@@ -562,7 +562,7 @@ public sealed class SelfTest
         Shot("40-about", about);
         var text = string.Join(" ", FindAll<TextBlock>(about).Select(t => t.Text));
         Expect("About", "About shows name, creator, copyright and version",
-            text.Contains("Unravel") && text.Contains("Created by Moaz Negm") && text.Contains("Copyright © 2026 Moaz Negm") && text.Contains("Version 1.0.0") && text.Contains("Every Word Made Clear."));
+            text.Contains("Unravel") && text.Contains("Created by Moaz Negm") && text.Contains("Copyright © 2026 Moaz Negm") && text.Contains("Version " + AppServices.AppVersionText) && text.Contains("Every Word Made Clear."));
         about.Close();
         var settings = new SettingsWindow(_w) { Owner = _w };
         settings.Show();
@@ -703,7 +703,7 @@ public sealed class SelfTest
         Shot("60-check-for-updates", w);
         var text = string.Join(" ", FindAll<TextBlock>(w).Select(t => t.Text));
         _metrics["update_check_result"] = Short(string.Join(" | ", FindAll<TextBlock>(w).Select(t => t.Text).Where(t => t.Length > 0).Skip(1).Take(3)));
-        Expect("Updates", "Update window shows current versions", text.Contains("Current application version: 1.0.0") && text.Contains("Current dictionary database"));
+        Expect("Updates", "Update window shows current versions", text.Contains("Current application version: " + AppServices.AppVersionText) && text.Contains("Current dictionary database"));
         Expect("Updates", "Update check finishes with a clear message (online or offline)", text.Contains("up to date") || text.Contains("available") || text.Contains("Could not reach") || text.Contains("No published release") || text.Contains("did not answer"), _metrics["update_check_result"].ToString()!);
         w.Close();
     }
