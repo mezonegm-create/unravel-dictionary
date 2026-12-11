@@ -47,7 +47,13 @@ public sealed class Pronunciations
 
 public sealed class PosBlock
 {
-    [JsonPropertyName("p")] public string PartOfSpeech { get; set; } = "";
+    private string _pos = "";
+    /// <summary>Part of speech; WordNet's short names (adj, adv) from dictionary 2026.12.1 are shown in full.</summary>
+    [JsonPropertyName("p")] public string PartOfSpeech
+    {
+        get => _pos;
+        set => _pos = value switch { "adj" => "adjective", "adv" => "adverb", _ => value ?? "" };
+    }
     [JsonPropertyName("senses")] public List<Sense> Senses { get; set; } = new();
     [JsonPropertyName("gram")] public List<string>? Grammar { get; set; }
     [JsonPropertyName("forms")] public List<List<string>>? Forms { get; set; }

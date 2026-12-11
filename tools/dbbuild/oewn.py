@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from textnorm import clean
 
-POS_MAP = {"n": "noun", "v": "verb", "a": "adj", "s": "adj", "r": "adv"}
+POS_MAP = {"n": "noun", "v": "verb", "a": "adjective", "s": "adjective", "r": "adverb"}
 
 
 class OEWN:
