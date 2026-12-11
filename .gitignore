@@ -32,3 +32,5 @@ __pycache__/
 *.key
 *.pfx
 .env
+!src/Unravel.App/Assets/*
+!assets/branding/*

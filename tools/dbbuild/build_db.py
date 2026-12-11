@@ -247,7 +247,7 @@ def select_headwords(sv, wn, args):
             continue
         kind = classify(word, sv)
         zf = z(word)
-        multi = " " in word
+        multi = " " in word or "-" in word.strip("-")
         in_wn = wn is not None and wn.has(word)
         cap = word[:1].isupper() and not word.isupper()
         if sv.all_old.get(word) and zf < 3.0 and not in_wn:
@@ -259,7 +259,7 @@ def select_headwords(sv, wn, args):
         elif kind == "affix":
             keep, why = (len(word.strip("-")) >= 2), "kind:affix"
         elif multi:
-            keep, why = (in_wn or (len(word.split()) <= 3 and zf >= args.min_zipf_phrase)), ("phrase-wordnet" if in_wn else "phrase-frequency")
+            keep, why = (in_wn or (len(re.split(r"[ -]", word)) <= 3 and zf >= args.min_zipf_phrase)), ("phrase-wordnet" if in_wn else "phrase-frequency")
         elif cap:
             keep, why = (zf >= args.min_zipf_capitalised or (in_wn and zf >= 1.5)), "capitalised"
         else:
@@ -566,7 +566,7 @@ def main():
     ap.add_argument("--min-zipf-phrase", type=float, default=4.0)
     ap.add_argument("--always-include", default="antidisestablishmentarianism,serendipity,ubiquitous,accomplish",
                     help="comma-separated words kept regardless of frequency (if Wiktionary has a real sense)")
-    ap.add_argument("--min-zipf-capitalised", type=float, default=3.5)
+    ap.add_argument("--min-zipf-capitalised", type=float, default=4.5)
     ap.add_argument("--min-zipf-wn-only", type=float, default=2.0)
     ap.add_argument("--stats-json", help="write build statistics here")
     args = ap.parse_args()

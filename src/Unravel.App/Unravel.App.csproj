@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Unravel</AssemblyName>
+    <RootNamespace>Unravel.App</RootNamespace>
+    <ApplicationIcon>Assets\unravel.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Title>Unravel</Title>
+    <Description>Unravel Advanced English Dictionary — Every Word Made Clear.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Unravel.Core\Unravel.Core.csproj" />
+    <PackageReference Include="System.Speech" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\unravel.ico" />
+    <Resource Include="Assets\unravel-256.png" />
+    <Resource Include="Assets\unravel-64.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+</Project>

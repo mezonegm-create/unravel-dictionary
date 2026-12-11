@@ -1,0 +1,405 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Fonts -->
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets, Segoe UI Symbol</FontFamily>
+    <FontFamily x:Key="ReadingFont">Georgia, Cambria, Times New Roman</FontFamily>
+    <FontFamily x:Key="UiFont">Segoe UI</FontFamily>
+
+    <!-- Default theme brushes (Classic). ThemeManager replaces these at run time. -->
+    <LinearGradientBrush x:Key="FrameBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FF7DB4EC" Offset="0" />
+        <GradientStop Color="#FF4C8ED8" Offset="0.12" />
+        <GradientStop Color="#FF3778C6" Offset="0.6" />
+        <GradientStop Color="#FF2A63AE" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="FrameBorderBrush" Color="#FF1D4E92" />
+    <SolidColorBrush x:Key="FrameTextBrush" Color="#FF0E2A55" />
+    <SolidColorBrush x:Key="ReadingBackground" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="ReadingForeground" Color="#FF14161A" />
+    <SolidColorBrush x:Key="HeadwordBrush" Color="#FF1A3FD6" />
+    <SolidColorBrush x:Key="ExampleBrush" Color="#FF2B2F36" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#FF5A6270" />
+    <SolidColorBrush x:Key="LinkBrush" Color="#FF14161A" />
+    <SolidColorBrush x:Key="LinkHoverBrush" Color="#FF1A3FD6" />
+    <SolidColorBrush x:Key="BandBrush" Color="#FFFCE6A6" />
+    <SolidColorBrush x:Key="BandTextBrush" Color="#FF1B1B1B" />
+    <SolidColorBrush x:Key="SectionBrush" Color="#FFFDF1CC" />
+    <SolidColorBrush x:Key="RuleBrush" Color="#FFC9CFD8" />
+    <SolidColorBrush x:Key="ExampleBarBrush" Color="#FFB8BEC8" />
+    <SolidColorBrush x:Key="NoteBrush" Color="#FFEAF3FF" />
+    <SolidColorBrush x:Key="SearchBackground" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="SearchForeground" Color="#FF0B1730" />
+
+    <!-- Glossy round toolbar button (blue) -->
+    <Style x:Key="GlossyButton" TargetType="Button">
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="Margin" Value="3,0" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Tag" Value="#FF2F6EBF" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root">
+                        <Border x:Name="shadow" CornerRadius="14" Background="#55102A55" Margin="0,2,0,-2" />
+                        <Border x:Name="body" CornerRadius="14" BorderThickness="1.5" BorderBrush="#FF163F7A">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#FF6FA9E8" Offset="0" />
+                                    <GradientStop Color="#FF2F6EC0" Offset="0.55" />
+                                    <GradientStop Color="#FF1F5299" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border CornerRadius="12,12,18,18" Margin="3,2,3,0" Height="18" VerticalAlignment="Top" IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#B0FFFFFF" Offset="0" />
+                                    <GradientStop Color="#10FFFFFF" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,0,0">
+                            <ContentPresenter.Effect>
+                                <DropShadowEffect ShadowDepth="1" BlurRadius="2" Opacity="0.55" Color="#FF0A1E40" />
+                            </ContentPresenter.Effect>
+                        </ContentPresenter>
+                        <Border x:Name="focus" CornerRadius="14" BorderThickness="2" BorderBrush="#FFFFE27A" Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="body" Property="Background">
+                                <Setter.Value>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#FF8CC0F4" Offset="0" />
+                                        <GradientStop Color="#FF3C82D6" Offset="0.55" />
+                                        <GradientStop Color="#FF2660AE" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="body" Property="Background" Value="#FF1C4C8E" />
+                            <Setter TargetName="root" Property="RenderTransform">
+                                <Setter.Value>
+                                    <TranslateTransform Y="1" />
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="focus" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Toggle variant (always on top, favourite) -->
+    <Style x:Key="GlossyToggle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="Margin" Value="3,0" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid x:Name="root">
+                        <Border CornerRadius="14" Background="#55102A55" Margin="0,2,0,-2" />
+                        <Border x:Name="body" CornerRadius="14" BorderThickness="1.5" BorderBrush="#FF163F7A">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#FF6FA9E8" Offset="0" />
+                                    <GradientStop Color="#FF2F6EC0" Offset="0.55" />
+                                    <GradientStop Color="#FF1F5299" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border CornerRadius="12,12,18,18" Margin="3,2,3,0" Height="18" VerticalAlignment="Top" IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#B0FFFFFF" Offset="0" />
+                                    <GradientStop Color="#10FFFFFF" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,0,0" />
+                        <Border x:Name="focus" CornerRadius="14" BorderThickness="2" BorderBrush="#FFFFE27A" Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="body" Property="Background">
+                                <Setter.Value>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#FFFFE68A" Offset="0" />
+                                        <GradientStop Color="#FFF2B705" Offset="0.6" />
+                                        <GradientStop Color="#FFC98F00" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter.Value>
+                            </Setter>
+                            <Setter Property="Foreground" Value="#FF3A2600" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="root" Property="Opacity" Value="0.92" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="focus" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Turquoise pronunciation button -->
+    <Style x:Key="SpeakButton" TargetType="Button">
+        <Setter Property="Height" Value="46" />
+        <Setter Property="MinWidth" Value="92" />
+        <Setter Property="Margin" Value="5,0" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root">
+                        <Border CornerRadius="23" Background="#44083A3A" Margin="0,2,0,-2" />
+                        <Border x:Name="body" CornerRadius="23" BorderThickness="1.5" BorderBrush="#FF0A6E6A">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#FF6FE3D6" Offset="0" />
+                                    <GradientStop Color="#FF1CB5A6" Offset="0.55" />
+                                    <GradientStop Color="#FF0E8C80" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border CornerRadius="20,20,26,26" Margin="4,2,4,0" Height="20" VerticalAlignment="Top" IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#A0FFFFFF" Offset="0" />
+                                    <GradientStop Color="#08FFFFFF" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+                            <ContentPresenter.Effect>
+                                <DropShadowEffect ShadowDepth="1" BlurRadius="2" Opacity="0.5" Color="#FF043B38" />
+                            </ContentPresenter.Effect>
+                        </ContentPresenter>
+                        <Border x:Name="focus" CornerRadius="23" BorderThickness="2" BorderBrush="#FF1A3FD6" Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="body" Property="Background">
+                                <Setter.Value>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#FF8DF0E4" Offset="0" />
+                                        <GradientStop Color="#FF26C7B7" Offset="0.55" />
+                                        <GradientStop Color="#FF11998C" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="body" Property="Background" Value="#FF0B7A70" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="focus" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Yellow pill (menu) -->
+    <Style x:Key="YellowPill" TargetType="Button">
+        <Setter Property="Height" Value="44" />
+        <Setter Property="MinWidth" Value="130" />
+        <Setter Property="Padding" Value="22,0" />
+        <Setter Property="Foreground" Value="#FF2A1C00" />
+        <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
+        <Setter Property="FontSize" Value="21" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root">
+                        <Border CornerRadius="22" Background="#55302000" Margin="0,3,0,-3" />
+                        <Border x:Name="body" CornerRadius="22" BorderThickness="1.5" BorderBrush="#FFA27400">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#FFFFF4A8" Offset="0" />
+                                    <GradientStop Color="#FFFFD52E" Offset="0.5" />
+                                    <GradientStop Color="#FFE9A800" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border CornerRadius="20,20,26,26" Margin="6,2,6,0" Height="17" VerticalAlignment="Top" IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#C0FFFFFF" Offset="0" />
+                                    <GradientStop Color="#10FFFFFF" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" />
+                        <Border x:Name="focus" CornerRadius="22" BorderThickness="2" BorderBrush="#FF1A3FD6" Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="body" Property="Background">
+                                <Setter.Value>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#FFFFF8C8" Offset="0" />
+                                        <GradientStop Color="#FFFFDF55" Offset="0.5" />
+                                        <GradientStop Color="#FFF0B416" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="body" Property="Background" Value="#FFE0A000" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="focus" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Small section chip in the yellow band -->
+    <Style x:Key="ChipButton" TargetType="Button">
+        <Setter Property="Margin" Value="0,3,6,3" />
+        <Setter Property="Padding" Value="11,3" />
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Foreground" Value="{DynamicResource BandTextBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="b" CornerRadius="12" Background="#66FFFFFF" BorderBrush="#40000000" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="#CCFFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="b" Property="BorderBrush" Value="#FF1A3FD6" />
+                            <Setter TargetName="b" Property="BorderThickness" Value="2" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Plain dialog button -->
+    <Style x:Key="DialogButton" TargetType="Button">
+        <Setter Property="MinWidth" Value="110" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Margin" Value="6,4" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="b" CornerRadius="19" BorderThickness="1" BorderBrush="#FF163F7A" Padding="{TemplateBinding Padding}">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#FF6FA9E8" Offset="0" />
+                                <GradientStop Color="#FF2F6EC0" Offset="0.6" />
+                                <GradientStop Color="#FF1F5299" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="b" Property="Opacity" Value="0.9" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="b" Property="BorderBrush" Value="#FFFFD52E" />
+                            <Setter TargetName="b" Property="BorderThickness" Value="2" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="b" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Hyperlinks inside dictionary text: look like text, underline on hover -->
+    <Style x:Key="WordLink" TargetType="Hyperlink">
+        <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
+        <Setter Property="TextDecorations" Value="{x:Null}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource LinkHoverBrush}" />
+                <Setter Property="TextDecorations" Value="Underline" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="ListLink" TargetType="Hyperlink">
+        <Setter Property="Foreground" Value="{DynamicResource HeadwordBrush}" />
+        <Setter Property="TextDecorations" Value="{x:Null}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="TextDecorations" Value="Underline" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Glossy blue dialog window frame used by secondary windows -->
+    <Style x:Key="DialogTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect ShadowDepth="1" BlurRadius="3" Opacity="0.6" Color="#FF0A1E40" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ToolTip">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="MaxWidth" Value="480" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>
