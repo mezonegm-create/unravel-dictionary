@@ -19,7 +19,7 @@ public partial class App : Application
     public string? SelfTestDir { get; private set; }
     public Stopwatch StartupClock { get; } = Stopwatch.StartNew();
     public TimeSpan? StartupTime { get; private set; }
-    public MainWindow? Main { get; private set; }
+    public MainWindow? MainWin { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -48,7 +48,7 @@ public partial class App : Application
                 while (_showSignal.WaitOne())
                 {
                     if (ShuttingDown) return;
-                    Dispatcher.BeginInvoke(() => Main?.ShowFromTray());
+                    Dispatcher.BeginInvoke(() => MainWin?.ShowFromTray());
                 }
             }) { IsBackground = true };
             t.Start();
@@ -63,12 +63,12 @@ public partial class App : Application
             Shutdown(1);
             return;
         }
-        Main = new MainWindow();
-        if (IsSelfTest) Main.Loaded += (_, _) => { };
+        MainWin = new MainWindow();
+        if (IsSelfTest) MainWin.Loaded += (_, _) => { };
         bool hidden = AppServices.Settings.StartMinimizedToTray && !IsSelfTest && !IsDemo && args.Contains("--tray");
-        if (!hidden) Main.Show();
-        if (IsSelfTest) _ = new SelfTest(Main, SelfTestDir!).RunAsync();
-        if (IsDemo) _ = new DemoTour(Main).RunAsync();
+        if (!hidden) MainWin.Show();
+        if (IsSelfTest) _ = new SelfTest(MainWin, SelfTestDir!).RunAsync();
+        if (IsDemo) _ = new DemoTour(MainWin).RunAsync();
     }
 
     public void MarkShuttingDown() => ShuttingDown = true;
@@ -84,7 +84,7 @@ public partial class App : Application
         AppServices.Log("Unhandled: " + e.Exception);
         if (IsSelfTest) { SelfTest.RecordCrash(e.Exception); e.Handled = true; return; }
         e.Handled = true;
-        try { MessageWindow.Show(Main, "Something went wrong", e.Exception.Message + "\n\nDetails were written to " + AppServices.Paths?.LogFile); } catch { }
+        try { MessageWindow.Show(MainWin, "Something went wrong", e.Exception.Message + "\n\nDetails were written to " + AppServices.Paths?.LogFile); } catch { }
     }
 
     protected override void OnExit(ExitEventArgs e)

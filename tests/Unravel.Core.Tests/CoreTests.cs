@@ -250,10 +250,10 @@ public class UpdateTests
     }
 
     private static byte[] ManifestJson(string url = "https://github.com/mezonegm-create/unravel-dictionary/releases/download/v1.0.1/x.zip", string sha = null!) =>
-        Encoding.UTF8.GetBytes($$"""
+        Encoding.UTF8.GetBytes($$$"""
             {"manifest_version":1,"product":"Unravel","published_utc":"2026-12-11T00:00:00Z",
-             "app":{"version":"1.0.1","asset":"Unravel-Setup-1.0.1.exe","url":"{{url}}","size":10,"sha256":"{{sha ?? new string('a', 64)}}"},
-             "database":{"version":"2027.1.1","asset":"x.zip","url":"{{url}}","size":10,"sha256":"{{new string('b', 64)}}","schema":1,"headwords":60000,"added_headwords":500}}
+             "app":{"version":"1.0.1","asset":"Unravel-Setup-1.0.1.exe","url":"{{{url}}}","size":10,"sha256":"{{{sha ?? new string('a', 64)}}}"},
+             "database":{"version":"2027.1.1","asset":"x.zip","url":"{{{url}}}","size":10,"sha256":"{{{new string('b', 64)}}}","schema":1,"headwords":60000,"added_headwords":500}}
             """);
 
     [Fact]
