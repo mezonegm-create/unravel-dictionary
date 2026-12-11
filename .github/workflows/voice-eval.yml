@@ -70,6 +70,10 @@ jobs:
         run: |
           cd work
           P=piper/piper
+          for m in voices/en_US-joe-medium.onnx voices/en_US-sam-medium.onnx voices/en_US-ljspeech-high.onnx; do
+            echo "== stderr for $m"; echo hello | $P --model "$m" --output_file /tmp/t.wav --debug 2>&1 | tail -15 || true
+          done
+          python3 -c "import json;[print(k, json.load(open(f'voices/{k}.onnx.json')).get('num_symbols'), json.load(open(f'voices/{k}.onnx.json')).get('piper_version'), len(json.load(open(f'voices/{k}.onnx.json'))['phoneme_id_map'])) for k in ['en_US-joe-medium','en_US-sam-medium','en_US-ljspeech-high','en_GB-cori-high']]"
           for m in voices/*.onnx; do
             k=$(basename "$m" .onnx)
             for w in love beautiful water better comfortable schedule pronunciation serendipity girl car; do
@@ -84,7 +88,7 @@ jobs:
           ls wav | wc -l
       - name: Transcribe with Whisper (intelligibility check)
         run: |
-          pip install faster-whisper==1.1.1
+          pip install faster-whisper==1.1.1 requests
           cd work && python3 ../tools/voice_eval/transcribe.py wav transcripts.json > transcripts.txt; tail -40 transcripts.txt
       - name: Summary table
         run: |
