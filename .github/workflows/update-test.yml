@@ -73,6 +73,7 @@ jobs:
           dotnet run --project tools/update_test -c Release -p:CoreDir="$PWD\src\Unravel.Core" -- 1.0.1 2026.12.1 | Tee-Object -Variable out2
           Check "1.0.1 reports it is up to date" ((($out2 -join "`n").Contains("app update available: False")) -and (($out2 -join "`n").Contains("signature verified: True")))
           # 5. the updated app's full self-test on a copy of this user's data, network blocked
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { "Set-DisplayResolution not available: $_" }
           Copy-Item $data "$env:TEMP\updata" -Recurse
           $exe = "$dir\Unravel.exe"; $piper = "$dir\speech\piper\piper.exe"
           New-NetFirewallRule -DisplayName "u1" -Direction Outbound -Program $exe -Action Block | Out-Null
