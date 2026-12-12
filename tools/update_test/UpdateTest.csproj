@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- CoreDir points at the Unravel.Core project of the version under test (1.0.0 from its tag) -->
+    <ProjectReference Include="$(CoreDir)\Unravel.Core.csproj" />
+  </ItemGroup>
+</Project>

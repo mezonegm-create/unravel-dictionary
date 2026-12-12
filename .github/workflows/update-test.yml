@@ -1,0 +1,89 @@
+name: In-app update test (1.0.0 to latest release)
+
+# Installs Unravel 1.0.0, then runs the 1.0.0 update code (built from the v1.0.0 tag) against the
+# live latest release: signed manifest check, verified installer download, installer run. Checks that
+# personal data is untouched, the voices are right and the updated app works with the network blocked.
+on:
+  push:
+    branches: ["fix/us-voice-*"]
+    paths: ["tools/update_test/**", ".github/workflows/update-test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.0.0
+          path: v100
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Test
+        shell: pwsh
+        run: |
+          $r = New-Object System.Collections.Generic.List[string]
+          function Check($name, $ok, $detail = "") { $script:r.Add("| $(if ($ok) {'PASS'} else {'FAIL'}) | $name | $detail |"); if (-not $ok) { $script:failed = $true } }
+          $failed = $false
+          $dir = Join-Path $env:LOCALAPPDATA "Programs\Unravel"
+          $data = Join-Path $env:LOCALAPPDATA "Unravel"
+          # 1. install 1.0.0 and use it once
+          gh release download v1.0.0 -R $env:GITHUB_REPOSITORY -p "Unravel-Setup-1.0.0.exe" -D prev
+          $p = Start-Process ".\prev\Unravel-Setup-1.0.0.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -PassThru -Wait
+          Check "Unravel 1.0.0 installed" (($p.ExitCode -eq 0) -and (Test-Path "$dir\speech\voices\en_US-ljspeech-high.onnx")) "file version $((Get-Item "$dir\Unravel.exe").VersionInfo.ProductVersion)"
+          $cori = (Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx").Hash + (Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx.json").Hash
+          $db = (Get-FileHash "$dir\data\unravel-dictionary.db").Hash
+          $a = Start-Process "$dir\Unravel.exe" -PassThru; Start-Sleep 12
+          if (-not $a.HasExited) { $a.CloseMainWindow() | Out-Null; Start-Sleep 3 }
+          Get-Process Unravel -ErrorAction SilentlyContinue | Stop-Process -Force
+          New-Item -ItemType Directory -Force "$data\audio-cache\us" | Out-Null
+          Set-Content "$data\audio-cache\us\old.wav" "audio cached by 1.0.0"
+          $before = Get-ChildItem $data -File | Where-Object { $_.Name -in "userdata.db", "settings.json" } | Sort-Object Name | ForEach-Object { "$($_.Name)=$((Get-FileHash $_.FullName).Hash)" }
+          # 2. the 1.0.0 update code against the live release
+          dotnet run --project tools/update_test -c Release -p:CoreDir="$PWD\v100\src\Unravel.Core" -- 1.0.0 2026.12.1 "$data\downloads" | Tee-Object -Variable out
+          $o = $out -join "`n"
+          Check "1.0.0 finds the new release and verifies its signature with the 1.0.0 key" (($LASTEXITCODE -eq 0) -and $o.Contains("signature verified: True") -and $o.Contains("app update available: True")) ($out -join "; ")
+          Check "1.0.0 offers no dictionary download (same database 2026.12.1)" ($o.Contains("database update available: False"))
+          $setup = Get-ChildItem "$data\downloads" -Filter "Unravel-Setup-*.exe" | Select-Object -First 1
+          Check "Installer downloaded, size and SHA-256 verified by 1.0.0" ($null -ne $setup) "$($setup.Name)"
+          # 3. run the downloaded installer (the app starts it after the user confirms; silent here)
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -PassThru -Wait
+          $ver = (Get-Item "$dir\Unravel.exe").VersionInfo.ProductVersion
+          Check "Downloaded installer updates the app" (($p.ExitCode -eq 0) -and $ver.StartsWith("1.0.1")) "file version $ver"
+          Check "American voice replaced (Kathleen in, LJ out)" ((Test-Path "$dir\speech\voices\en_US-kathleen-medium.onnx") -and -not (Test-Path "$dir\speech\voices\en_US-ljspeech-high.onnx"))
+          Check "British Cori voice files unchanged" (((Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx").Hash + (Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx.json").Hash) -eq $cori)
+          Check "Dictionary database unchanged" ((Get-FileHash "$dir\data\unravel-dictionary.db").Hash -eq $db)
+          $after = Get-ChildItem $data -File | Where-Object { $_.Name -in "userdata.db", "settings.json" } | Sort-Object Name | ForEach-Object { "$($_.Name)=$((Get-FileHash $_.FullName).Hash)" }
+          Check "Personal data untouched by the update" ((($before -join ";") -eq ($after -join ";")) -and $before.Count -gt 0) ($before -join "; ")
+          $a = Start-Process "$dir\Unravel.exe" -PassThru; Start-Sleep 12; $a.Refresh()
+          Check "Updated app starts" ((-not $a.HasExited) -and $a.MainWindowTitle -like "*Unravel*") $a.MainWindowTitle
+          Check "Audio cached by 1.0.0 removed" (-not (Test-Path "$data\audio-cache\us\old.wav"))
+          if (-not $a.HasExited) { $a.CloseMainWindow() | Out-Null; Start-Sleep 3 }
+          Get-Process Unravel -ErrorAction SilentlyContinue | Stop-Process -Force
+          # 4. the updated app's own check: up to date
+          Remove-Item -Recurse -Force tools/update_test/bin, tools/update_test/obj -ErrorAction SilentlyContinue
+          dotnet run --project tools/update_test -c Release -p:CoreDir="$PWD\src\Unravel.Core" -- 1.0.1 2026.12.1 | Tee-Object -Variable out2
+          Check "1.0.1 reports it is up to date" ((($out2 -join "`n").Contains("app update available: False")) -and (($out2 -join "`n").Contains("signature verified: True")))
+          # 5. the updated app's full self-test on a copy of this user's data, network blocked
+          Copy-Item $data "$env:TEMP\updata" -Recurse
+          $exe = "$dir\Unravel.exe"; $piper = "$dir\speech\piper\piper.exe"
+          New-NetFirewallRule -DisplayName "u1" -Direction Outbound -Program $exe -Action Block | Out-Null
+          New-NetFirewallRule -DisplayName "u2" -Direction Outbound -Program $piper -Action Block | Out-Null
+          $s = Start-Process $exe -ArgumentList "--selftest", "$PWD\selftest", "--data-dir", "$env:TEMP\updata" -PassThru -Wait
+          Remove-NetFirewallRule -DisplayName "u1"; Remove-NetFirewallRule -DisplayName "u2"
+          $sum = (Get-Content selftest\selftest-report.md -ErrorAction SilentlyContinue | Select-String -Pattern "PASS [0-9]+" | Select-Object -First 1).Line
+          Check "Updated app self-test with the network blocked" ($s.ExitCode -eq 0) "$sum"
+          Get-Content selftest\selftest-report.md | Select-String -Pattern "\| FAIL \||Audio" | ForEach-Object { $_.Line }
+          $head = @("# In-app update test: 1.0.0 to the live latest release", "", "Windows runner: $([Environment]::OSVersion.VersionString), $(Get-Date -AsUTC -Format u)", "", "| Result | Check | Detail |", "|---|---|---|")
+          ($head + $r) | Set-Content -Encoding utf8 update-test-report.md
+          Get-Content update-test-report.md
+          gh release upload staging -R $env:GITHUB_REPOSITORY --clobber update-test-report.md
+          if ($failed) { exit 1 }
