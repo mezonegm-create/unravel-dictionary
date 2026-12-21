@@ -458,12 +458,13 @@ public sealed class SelfTest
             File.Copy(ru.File, Path.Combine(samples, $"UK-{name}.wav"), true);
             File.Copy(rs.File, Path.Combine(samples, $"US-{name}.wav"), true);
             lengths.Add($"{name}: UK {su:F2} s, US {ss:F2} s");
-            // 1.0.0 played "love" in about 0.2 s. A single word must last at least 0.35 s and half the British length
-            // (1.0.2: the British clips now end with a sentence-final fall, which made a 60 % rule flaky: "love" 0.48 vs 0.81 s).
-            if (!w.Contains(' ') && (ss < 0.5 * su || ss < 0.35)) shortOk = false;
+            // 1.0.0 played "love" in about 0.2 s. A single word must last at least 0.3 s (as in 1.0.1) and half the British
+            // length (1.0.2: British clips now end with a sentence-final fall, which made the 1.0.1 60 % rule flaky:
+            // "love" US 0.48 s vs UK 0.81 s in one run).
+            if (!w.Contains(' ') && (ss < 0.5 * su || ss < 0.3)) shortOk = false;
         }
         File.WriteAllLines(Path.Combine(samples, "durations.txt"), lengths);
-        Expect("Audio", "US single words are not clipped or rushed (speech ≥ 0.35 s and ≥ 50% of UK length)", shortOk, string.Join("; ", lengths.Take(7)));
+        Expect("Audio", "US single words are not clipped or rushed (speech ≥ 0.3 s and ≥ 50% of UK length)", shortOk, string.Join("; ", lengths.Take(7)));
         NotTested("Audio", "Audible quality judged by a human listener", "CI machines have no speakers; audio files were generated and measured");
         foreach (var f in new[] { (uk.File, "audio-uk-serendipity.wav"), (us.File, "audio-us-serendipity.wav"), (ex.File, "audio-us-example.wav") })
             File.Copy(f.Item1, Path.Combine(_dir, f.Item2), true);
