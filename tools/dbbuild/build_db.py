@@ -86,6 +86,9 @@ SKIP_FORM_TAGS = {"table-tags", "inflection-template", "canonical", "romanizatio
 MINOR_FORM_TAGS = {"obsolete", "archaic", "dialectal", "nonstandard", "rare", "proscribed", "colloquial"}
 
 CITATION = re.compile(r"^(c\. )?\d{3,4}(s)?[,:\-–]")
+# Wiktionary puts thesaurus lines such as "Near-synonyms: timeline, timetable" among the usage examples (1.0.2).
+THESAURUS_LINE = re.compile(r"^(near[- ])?(synonyms?|antonyms?|hypernyms?|hyponyms?|coordinate terms?|meronyms?|holonyms?|"
+                            r"troponyms?|see also)\s*:", re.IGNORECASE)
 VARIANT_GLOSS = re.compile(r"^(?:(?:.*?)\b(?:spelling|form|variant)s? of) ([A-Za-z\u00C0-\u024F' \-]+?)\.?$", re.IGNORECASE)
 ALLOWED_CHARS = re.compile(r"^[A-Za-zÀ-ɏ' .\-]+$")
 
@@ -343,7 +346,12 @@ def pick_ipa(sounds):
     def tidy(lst):
         phonemic = [x for x in lst if x.startswith("/")]
         return (phonemic or lst)[:3]
-    return tidy(uk), tidy(us), tidy(other)
+    uk, us, other = tidy(uk), tidy(us), tidy(other)
+    # 1.0.2: Wiktionary gives one unlabelled IPA when British and American agree. Show it for both, and drop the
+    # unlabelled extras, which are mostly regional forms (make /meɪk/ /mɛk/ /mæk/) that looked as standard as the first.
+    if not uk and not us and other:
+        uk, us = other[:1], other[:1]
+    return uk, us, []
 
 
 def hyphenation(rec):
@@ -395,7 +403,7 @@ def build_sense(s, word):
     quotes = []
     for e in s.get("examples") or []:
         t = clean(e.get("text", ""))
-        if not t or len(t) < 3 or CITATION.match(t):
+        if not t or len(t) < 3 or CITATION.match(t) or THESAURUS_LINE.match(t):
             continue
         if e.get("type") == "quotation" or e.get("ref"):
             if len(t) <= 220:
@@ -747,10 +755,14 @@ def main():
         kinds = {k for _, _, _, k in lst}
         if {"past tense", "past participle"} <= kinds:
             label = "past tense and past participle of " + label.rsplit(" of ", 1)[1]
+        elif {"third-person singular", "plural"} <= kinds:
+            # dogs, books: both the plural of the noun and a verb form (1.0.2; before, only the verb form was kept)
+            label = "plural and third-person singular of " + label.rsplit(" of ", 1)[1]
         form_rows.append((fn, form, eid, label))
     form_rows.sort()
     con.executemany("INSERT INTO forms VALUES (?,?,?,?)", form_rows)
-    stats["inflection_mappings"] = sum(1 for r in form_rows if r[3].rsplit(" of ", 1)[0] in priority or r[3].startswith("past tense and"))
+    stats["inflection_mappings"] = sum(1 for r in form_rows if r[3].rsplit(" of ", 1)[0] in priority
+                                       or r[3].startswith(("past tense and", "plural and")))
     stats["spelling_variant_mappings"] = len(form_rows) - stats["inflection_mappings"]
     head_norms = {r[2] for r in rows}
     stats["distinct_inflected_forms"] = len({r[0] for r in form_rows if r[0] not in head_norms})
