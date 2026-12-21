@@ -19,6 +19,10 @@ on:
         description: "Build installer, portable and source packages (uploaded to the private staging draft)"
         type: boolean
         default: false
+      small_screen:
+        description: "Run the self-test on a 1024x768 screen instead of 1920x1080"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -113,7 +117,8 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Screen]::AllScreens | Format-List
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; "resolution set" } catch { "Set-DisplayResolution not available: $_" }
+          $w, $h = if ("${{ inputs.small_screen }}" -eq "true") { 1024, 768 } else { 1920, 1080 }
+          try { Set-DisplayResolution -Width $w -Height $h -Force -ErrorAction Stop; "resolution set to $w x $h" } catch { "Set-DisplayResolution not available: $_" }
           [System.Windows.Forms.Screen]::PrimaryScreen | Format-List
       - name: Application self-test (online)
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.selftest }}
