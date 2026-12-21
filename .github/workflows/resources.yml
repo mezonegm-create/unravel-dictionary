@@ -33,7 +33,7 @@ env:
   VOICE_UK: en/en_GB/cori/high/en_GB-cori-high
   VOICE_US: en/en_US/kathleen/medium/en_US-kathleen-medium
   VOICE_UK_BACKUP: en/en_GB/cori/medium/en_GB-cori-medium
-  VOICE_UK_BACKUP_SHA: ""
+  VOICE_UK_BACKUP_SHA: "2e0a55e140de672aa19b182602b407607bd2e6c35fc6020c0b1516053c02e995"
   VOICES_VERSION: "1.0.2"
   HF_BASE: https://huggingface.co/rhasspy/piper-voices/resolve/main
 

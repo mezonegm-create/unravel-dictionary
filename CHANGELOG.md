@@ -2,6 +2,19 @@
 
 All notable changes to Unravel are listed here. Versions follow [Semantic Versioning](https://semver.org/). Dictionary database versions (year.month.build) are listed separately because the dictionary can be updated on its own.
 
+## [1.0.2] — 2026-12 (not released yet)
+
+### Fixed
+- British pronunciation: `en_GB-cori-high` produced seconds of babble for some common short words. Every clip is now length-checked (0.55 s + 0.11 s per letter) with up to 9 takes; words that still fail use `en_GB-cori-medium` (same reader). Failed clips are not cached; audio cache version 3.
+- Dictionary 2026.12.2 (patched from 2026.12.1 by `tools/dbbuild/patch_db.py`; the builder has the same rules): 8,294 plural/third-person labels, 17,716 entries with unlabelled IPA now shown as UK and US, 3,228 entries lose unlabelled regional extras, 3,185 thesaurus lines removed from examples.
+- Search: no redirect for single letters, contractions and spelling "variants" that are different words; "plural of" links ignored on pronouns/determiners; other bases of an ambiguous form are shown; suggestion clicks keep the inflection banner; fuzzy search may change the first letter.
+- Automatic weekly update check implemented; portable app update opens the release page; zoom capped to the screen height; keyboard-accessible speaker and section toggles; offensive words excluded from Word of the Day, Random word and quiz options.
+- Dictionary installer: retries, no stray `.new` file, rollback consumes the backup. Backup in rollback-journal mode. CSV: each note once, formula guard. Flashcards: no silent filler. Quizzes: headword masked in the definition. Clipboard: ignore window and more formats.
+- Build: `global.json` (.NET 10 SDK); SHA-256 pins for the Piper archive and voices.
+
+### Unchanged
+- British voice `en_GB-cori-high` and American voice `en_US-kathleen-medium` (byte-identical), Piper engine, update-signing key, design, user data.
+
 ## [1.0.1] — 2026-12
 
 ### Fixed
