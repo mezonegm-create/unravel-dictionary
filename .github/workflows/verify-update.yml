@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   manifest:
+    if: false
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -29,7 +30,32 @@ jobs:
           git show v1.0.1:src/Unravel.Core/Updates/ManifestKey.cs | grep -o 'PublicKey = "[^"]*"' | sha256sum
           grep -o 'PublicKey = "[^"]*"' src/Unravel.Core/Updates/ManifestKey.cs | sha256sum
 
+  check-with-1-0-1-code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.0.1
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Run 1.0.1's own UpdateService.CheckAsync against the live GitHub release
+        run: |
+          mkdir /tmp/chk && cd /tmp/chk
+          dotnet new console -n chk -o . --force >/dev/null
+          dotnet add reference "$GITHUB_WORKSPACE/src/Unravel.Core/Unravel.Core.csproj" >/dev/null
+          cat > Program.cs <<'CS'
+          using Unravel.Core.Updates;
+          var r = await new UpdateService().CheckAsync(new Version(1, 0, 1), new Version(2026, 12, 1));
+          Console.WriteLine($"signature_verified={r.SignatureVerified} app_update_offered={r.AppUpdateAvailable} app={r.Manifest?.App?.Version} db_update_offered={r.DbUpdateAvailable} db={r.Manifest?.Database?.Version}");
+          var r2 = await new UpdateService().CheckAsync(new Version(1, 0, 2), new Version(2026, 12, 2));
+          Console.WriteLine($"as 1.0.2 with 2026.12.2: app_update_offered={r2.AppUpdateAvailable} db_update_offered={r2.DbUpdateAvailable}");
+          CS
+          sed -i 's/^          //' Program.cs
+          dotnet run -c Release
+
   from-1-0-1:
+    if: false
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ github.token }}
