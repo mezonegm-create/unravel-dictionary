@@ -23,6 +23,7 @@ jobs:
         run: |
           gh release download staging -R $env:GITHUB_REPOSITORY -p "Unravel-Setup-$env:V.exe" -p "Unravel-Portable-$env:V.zip" -p "SHA256SUMS.txt"
           gh release download v1.0.0 -R $env:GITHUB_REPOSITORY -p "Unravel-Setup-1.0.0.exe" -D prev
+          gh release download v1.0.1 -R $env:GITHUB_REPOSITORY -p "Unravel-Setup-1.0.1.exe" -D prev
           Get-ChildItem
       - name: Test
         shell: pwsh
@@ -84,6 +85,29 @@ jobs:
           if (-not $a1.HasExited) { $a1.CloseMainWindow() | Out-Null; Start-Sleep 3 }
           Get-Process Unravel -ErrorAction SilentlyContinue | Stop-Process -Force
           Check "Upgrade test: personal data still present after starting" (Test-Path "$data\userdata.db")
+          # upgrade from the published 1.0.1 (the version users have now)
+          $un2 = Get-ChildItem $dir -Filter "unins*.exe" | Select-Object -First 1
+          Start-Process $un2.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
+          Start-Sleep 5
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+          $p01 = Start-Process ".\prev\Unravel-Setup-1.0.1.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -PassThru -Wait
+          Check "Upgrade test: published 1.0.1 installs on a clean program folder (personal data kept)" (($p01.ExitCode -eq 0) -and -not (Test-Path "$dir\speech\voices\en_GB-cori-medium.onnx")) "exit code $($p01.ExitCode)"
+          $k0 = (Get-FileHash "$dir\speech\voices\en_US-kathleen-medium.onnx").Hash
+          $c1 = (Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx").Hash
+          New-Item -ItemType Directory -Force "$data\audio-cache\v2\uk" | Out-Null
+          Set-Content "$data\audio-cache\v2\uk\old-and.wav" "1.0.1 cached audio"
+          $before1 = Get-ChildItem $data -File | Where-Object { $_.Name -in "userdata.db", "settings.json" } | ForEach-Object { "$($_.Name)=$((Get-FileHash $_.FullName).Hash)" }
+          $p2 = Start-Process ".\Unravel-Setup-$env:V.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -PassThru -Wait
+          Check "Upgrade test: $env:V installs over 1.0.1" ($p2.ExitCode -eq 0) "exit code $($p2.ExitCode)"
+          Check "Upgrade test: British Cori and American Kathleen files unchanged from 1.0.1" ((((Get-FileHash "$dir\speech\voices\en_GB-cori-high.onnx").Hash) -eq $c1) -and (((Get-FileHash "$dir\speech\voices\en_US-kathleen-medium.onnx").Hash) -eq $k0))
+          Check "Upgrade test: backup British model (same reader) installed" ((Test-Path "$dir\speech\voices\en_GB-cori-medium.onnx") -and (Test-Path "$dir\speech\voices\en_GB-cori-medium.onnx.json"))
+          $after1 = Get-ChildItem $data -File | Where-Object { $_.Name -in "userdata.db", "settings.json" } | ForEach-Object { "$($_.Name)=$((Get-FileHash $_.FullName).Hash)" }
+          Check "Upgrade test: personal data untouched by the 1.0.1 -> $env:V installer" ((($before1 -join ";") -eq ($after1 -join ";")) -and $before1.Count -gt 0)
+          $a2 = Start-Process "$dir\Unravel.exe" -PassThru; Start-Sleep 12; $a2.Refresh()
+          Check "Upgrade test: app starts after the update from 1.0.1" ((-not $a2.HasExited) -and $a2.MainWindowTitle -like "*Unravel*")
+          Check "Upgrade test: audio cached by 1.0.1 is removed" (-not (Test-Path "$data\audio-cache\v2\uk\old-and.wav"))
+          if (-not $a2.HasExited) { $a2.CloseMainWindow() | Out-Null; Start-Sleep 3 }
+          Get-Process Unravel -ErrorAction SilentlyContinue | Stop-Process -Force
           # portable
           Expand-Archive "Unravel-Portable-$env:V.zip" -DestinationPath portable
           $pdir = "portable\Unravel"
@@ -98,7 +122,7 @@ jobs:
           $sig = Get-AuthenticodeSignature "Unravel-Setup-$env:V.exe"
           $r.Add("| INFO | Code signature of the installer | $($sig.Status) (Unravel is not code-signed) |")
           $head = @("# Installer and portable test", "", "Windows runner: $([Environment]::OSVersion.VersionString), $(Get-Date -AsUTC -Format u)", "", "| Result | Check | Detail |", "|---|---|---|")
-          ($head + $r) | Set-Content -Encoding utf8 install-test-report.md
-          Get-Content install-test-report.md
-          gh release upload staging -R $env:GITHUB_REPOSITORY --clobber install-test-report.md
+          ($head + $r) | Set-Content -Encoding utf8 "install-test-report-$env:V.md"
+          Get-Content "install-test-report-$env:V.md"
+          gh release upload staging -R $env:GITHUB_REPOSITORY --clobber "install-test-report-$env:V.md"
           if ($failed) { exit 1 }
