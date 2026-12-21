@@ -186,8 +186,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd work
-          (cd pkg && zip -r -9 ../unravel-voices-$VOICES_VERSION.zip .)
-          sha256sum unravel-voices-$VOICES_VERSION.zip espeak-ng-source.zip
+          (cd pkg && zip -r -9 ../voice-package-$VOICES_VERSION.zip .)
+          sha256sum voice-package-$VOICES_VERSION.zip espeak-ng-source.zip
           zip voice-samples-$VOICES_VERSION.zip *.wav
           # Versioned names: the packages of earlier versions in staging are left as they are.
-          gh release upload staging -R "$GITHUB_REPOSITORY" --clobber unravel-voices-$VOICES_VERSION.zip voice-samples-$VOICES_VERSION.zip
+          # (Not "unravel-voices-*": GitHub asset names ignore case, and ci.yml uploads Unravel-Voices-<version>.zip.
+          # A package uploaded earlier under that clashing name by this workflow is removed.)
+          gh release delete-asset staging "unravel-voices-$VOICES_VERSION.zip" -R "$GITHUB_REPOSITORY" -y || true
+          gh release upload staging -R "$GITHUB_REPOSITORY" --clobber voice-package-$VOICES_VERSION.zip voice-samples-$VOICES_VERSION.zip

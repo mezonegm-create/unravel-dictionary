@@ -80,8 +80,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release download staging -R $env:GITHUB_REPOSITORY -p dictionary-db.zip -p "unravel-voices-$env:VERSION.zip" -p espeak-ng-source.zip -D res
-          Move-Item "res/unravel-voices-$env:VERSION.zip" res/unravel-voices.zip
+          gh release download staging -R $env:GITHUB_REPOSITORY -p dictionary-db.zip -p "voice-package-$env:VERSION.zip" -p espeak-ng-source.zip -D res
+          Move-Item "res/voice-package-$env:VERSION.zip" res/unravel-voices.zip
           Expand-Archive res/dictionary-db.zip -DestinationPath res/db
           New-Item -ItemType Directory -Force out/Unravel/data, out/Unravel/speech, evidence | Out-Null
           # 1.0.2: the dictionary is 2026.12.1 with the data fixes applied by tools/dbbuild/patch_db.py
