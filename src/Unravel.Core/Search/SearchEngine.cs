@@ -108,12 +108,16 @@ public sealed class SearchEngine
         return IsPlausibleForm(headword.Id, target.Label);
     }
 
-    /// <summary>False for a "plural of" link on an entry that has no noun part of speech (Wiktionary lists "its" as a plural of the noun "it").</summary>
+    /// <summary>
+    /// False for a "plural of" link on a pronoun or determiner (Wiktionary lists "its" and "them" as plurals of "it",
+    /// "hers" of "her", "us" of the letter U). Other entries keep the link: "mice" (only a verb entry) is still
+    /// the plural of "mouse", "oxen" of "ox".
+    /// </summary>
     private bool IsPlausibleForm(int entryId, string label)
     {
         if (!label.StartsWith("plural", StringComparison.OrdinalIgnoreCase)) return true;
         var e = _db.GetEntry(entryId);
-        return e == null || e.Pos.Count == 0 || e.Pos.Any(p => p.PartOfSpeech.Contains("noun", StringComparison.OrdinalIgnoreCase) && !p.PartOfSpeech.Contains("pronoun", StringComparison.OrdinalIgnoreCase));
+        return e == null || !e.Pos.Any(p => p.PartOfSpeech is "pronoun" or "determiner");
     }
 
     /// <summary>Sense labels that mark a meaning as marginal for a learner.</summary>

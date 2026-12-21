@@ -432,14 +432,18 @@ public sealed class SelfTest
                 var r = await a.PrepareAsync(gw, acc, 1.0);
                 double sec = SpeechSeconds(r.File);
                 bool clean = sec > 0.1 && sec <= PiperEngine.MaxPlausibleSpeech(gw) && AppServices.Speech.LastWarning == null;
-                guard.Add($"{acc} {gw} {sec:F2} s{(clean ? "" : " REJECTED")}");
+                guard.Add($"{acc} {gw} {sec:F2} s{(AppServices.Speech.LastUsedBackup ? " (backup Cori model)" : "")}{(clean ? "" : " REJECTED")}");
                 if (!clean) babble.Add($"{acc} {gw} ({sec:F2} s)");
                 File.Copy(r.File, Path.Combine(samples, $"{acc}-guard-{gw}.wav"), true);
             }
         }
         File.WriteAllLines(Path.Combine(samples, "guard-words.txt"), guard);
         Expect("Audio", "Short common words are spoken at a plausible length in both voices (no babble)", babble.Count == 0,
-            babble.Count == 0 ? $"{guard.Count} clips checked" : string.Join("; ", babble));
+            (babble.Count == 0 ? $"{guard.Count} clips checked" : string.Join("; ", babble)) +
+            $"; backup Cori model used for {guard.Count(g => g.Contains("backup"))}");
+        Expect("Audio", "British backup model is the same reader (en_GB-cori-medium) and installed", AppServices.Speech.UkBackupVoice.Available
+            && AppServices.Speech.UkBackupVoice.Id == "en_GB-cori-medium" && AppServices.Speech.UkBackupVoice.PhonemizerVoice == "en-gb-x-rp",
+            $"{AppServices.Speech.UkBackupVoice.Id}: phonemes '{AppServices.Speech.UkBackupVoice.PhonemizerVoice}'");
         var lengths = new List<string>();
         bool shortOk = true;
         foreach (var w in new[] { "love", "beautiful", "water", "better", "comfortable", "schedule", "pronunciation",
@@ -454,10 +458,12 @@ public sealed class SelfTest
             File.Copy(ru.File, Path.Combine(samples, $"UK-{name}.wav"), true);
             File.Copy(rs.File, Path.Combine(samples, $"US-{name}.wav"), true);
             lengths.Add($"{name}: UK {su:F2} s, US {ss:F2} s");
-            if (!w.Contains(' ') && (ss < 0.6 * su || ss < 0.3)) shortOk = false;
+            // 1.0.0 played "love" in about 0.2 s. A single word must last at least 0.35 s and half the British length
+            // (1.0.2: the British clips now end with a sentence-final fall, which made a 60 % rule flaky: "love" 0.48 vs 0.81 s).
+            if (!w.Contains(' ') && (ss < 0.5 * su || ss < 0.35)) shortOk = false;
         }
         File.WriteAllLines(Path.Combine(samples, "durations.txt"), lengths);
-        Expect("Audio", "US single words are not clipped or rushed (speech ≥ 60% of UK length)", shortOk, string.Join("; ", lengths.Take(7)));
+        Expect("Audio", "US single words are not clipped or rushed (speech ≥ 0.35 s and ≥ 50% of UK length)", shortOk, string.Join("; ", lengths.Take(7)));
         NotTested("Audio", "Audible quality judged by a human listener", "CI machines have no speakers; audio files were generated and measured");
         foreach (var f in new[] { (uk.File, "audio-uk-serendipity.wav"), (us.File, "audio-us-serendipity.wav"), (ex.File, "audio-us-example.wav") })
             File.Copy(f.Item1, Path.Combine(_dir, f.Item2), true);

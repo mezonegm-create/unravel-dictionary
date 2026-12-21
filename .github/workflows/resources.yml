@@ -32,6 +32,9 @@ env:
   PIPER_TAG: 2023.11.14-2
   VOICE_UK: en/en_GB/cori/high/en_GB-cori-high
   VOICE_US: en/en_US/kathleen/medium/en_US-kathleen-medium
+  VOICE_UK_BACKUP: en/en_GB/cori/medium/en_GB-cori-medium
+  VOICE_UK_BACKUP_SHA: ""
+  VOICES_VERSION: "1.0.2"
   HF_BASE: https://huggingface.co/rhasspy/piper-voices/resolve/main
 
 jobs:
@@ -118,83 +121,73 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Engine and British voice from the published 1.0.0 package; American voice from piper-voices
+      - name: The 1.0.1 voice package plus the British backup model (1.0.2)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           mkdir -p work/pkg work/linux work/prev
           cd work
-          # Keep the Piper engine, eSpeak data, licences and the British Cori voice byte-identical to 1.0.0.
-          gh release download v1.0.0 -R "$GITHUB_REPOSITORY" -p "Unravel-Voices-1.0.0.zip" -D prev
-          unzip -q prev/Unravel-Voices-1.0.0.zip -d pkg/
-          rm -f pkg/voices/en_US-ljspeech-high.*
-          echo "470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903  pkg/voices/en_GB-cori-high.onnx" | sha256sum -c -
+          # Engine, eSpeak data, licences, the British Cori (high) voice and the American Kathleen voice stay
+          # byte-identical to the published 1.0.1 package.
+          gh release download v1.0.1 -R "$GITHUB_REPOSITORY" -p "Unravel-Voices-1.0.1.zip" -p "espeak-ng-source-GPL-3.0.zip" -D prev
+          unzip -q prev/Unravel-Voices-1.0.1.zip -d pkg/
+          printf '%s  %s\n' \
+            470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903 pkg/voices/en_GB-cori-high.onnx \
+            9e7fb5b5671612c22f3c81cbe46c1ae87b031a4632bcb509e499dad6f1e2adec pkg/voices/en_GB-cori-high.onnx.json \
+            173115e17ff8efb7aa895a4957fb0bccf7c6d9048d82f8c5821902a68f959cc3 pkg/voices/en_US-kathleen-medium.onnx \
+            24226c070d5e805b3c392243342bd8d73756fd37e8fdd5dc3821f6f103cb205f pkg/voices/en_US-kathleen-medium.onnx.json \
+            | sha256sum -c -
+          cp prev/espeak-ng-source-GPL-3.0.zip espeak-ng-source.zip
           curl -fL --retry 5 -o piper_linux.tar.gz "https://github.com/rhasspy/piper/releases/download/$PIPER_TAG/piper_linux_x86_64.tar.gz"
           echo "a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992  piper_linux.tar.gz" | sha256sum -c -
           tar -xzf piper_linux.tar.gz -C linux
-          v="$VOICE_US"; n=$(basename "$v")
+          # 1.0.2: the newer model of the same British reader, Cori Samuel. Unravel uses it only for the few words
+          # the main model cannot say cleanly. Trained with joined diphthongs like Kathleen, so its config is
+          # converted to text-phoneme mode (British RP phonemes, en-gb-x-rp); the original goes to licenses/.
+          v="$VOICE_UK_BACKUP"; n=$(basename "$v")
           curl -fL --retry 5 -o "pkg/voices/$n.onnx" "$HF_BASE/$v.onnx"
-          curl -fL --retry 5 -o "pkg/voices/$n.onnx.json" "$HF_BASE/$v.onnx.json"
+          curl -fL --retry 5 -o "pkg/licenses/$n.onnx.json.original" "$HF_BASE/$v.onnx.json"
           curl -fL --retry 5 -o "pkg/voices/$n.MODEL_CARD.txt" "$HF_BASE/$(dirname $v)/MODEL_CARD"
-          # Pinned: the files shipped in 1.0.1. A changed upstream file stops the build instead of slipping in.
-          printf '%s  %s\n' \
-            173115e17ff8efb7aa895a4957fb0bccf7c6d9048d82f8c5821902a68f959cc3 "pkg/voices/en_US-kathleen-medium.onnx" \
-            9cb87b28715abfe6d73a70df52283fe29849950ecce74d2c36556db91d93c124 "pkg/voices/en_US-kathleen-medium.onnx.json" \
-            | sha256sum -c -
           echo "== $n MODEL_CARD"; cat "pkg/voices/$n.MODEL_CARD.txt"
-          # The American voice was trained by the current Piper with the diphthongs aɪ aʊ ɔɪ eɪ oʊ as single
-          # phonemes. Its config is converted to text-phoneme mode (diphthongs -> private-use characters);
-          # Unravel phonemises American English itself and passes the phonemes to the 2023 engine.
-          # The British voice config is not touched.
-          n=$(basename "$VOICE_US")
-          cp "pkg/voices/$n.onnx.json" "pkg/voices/$n.onnx.json.original"
-          python3 ../tools/voice_eval/make_text_config.py "pkg/voices/$n.onnx.json.original" "pkg/voices/$n.onnx.json"
-          mv "pkg/voices/$n.onnx.json.original" "pkg/licenses/$n.onnx.json.original"
+          echo "== $n downloaded files (pin these)"; sha256sum "pkg/voices/$n.onnx" "pkg/licenses/$n.onnx.json.original" "pkg/voices/$n.MODEL_CARD.txt"
+          if [ -n "$VOICE_UK_BACKUP_SHA" ]; then echo "$VOICE_UK_BACKUP_SHA  pkg/voices/$n.onnx" | sha256sum -c -; fi
+          python3 ../tools/voice_eval/make_text_config.py "pkg/licenses/$n.onnx.json.original" "pkg/voices/$n.onnx.json"
+          cp ../docs/VOICES_README.txt pkg/README.txt
           sha256sum pkg/voices/*
-      - name: Collect licences
-        run: |
-          set -e
-          cd work/pkg/licenses
-          curl -fL -o piper-LICENSE.md https://raw.githubusercontent.com/rhasspy/piper/master/LICENSE.md
-          curl -fL -o piper-phonemize-LICENSE.md https://raw.githubusercontent.com/rhasspy/piper-phonemize/master/LICENSE.md || \
-            curl -fL -o piper-phonemize-LICENSE https://raw.githubusercontent.com/rhasspy/piper-phonemize/master/LICENSE
-          curl -fL -o espeak-ng-COPYING.txt https://raw.githubusercontent.com/espeak-ng/espeak-ng/master/COPYING
-          curl -fL -o onnxruntime-LICENSE.txt https://raw.githubusercontent.com/microsoft/onnxruntime/main/LICENSE
-          curl -fL -o piper-voices-LICENSE.txt https://huggingface.co/rhasspy/piper-voices/resolve/main/LICENSE.txt || true
-          ls -la
-          # GPL-3.0 corresponding source for the espeak-ng library shipped inside Piper
-          curl -fL -o /tmp/pp-cmake.txt https://raw.githubusercontent.com/rhasspy/piper-phonemize/master/CMakeLists.txt
-          URL=$(grep -o 'https://github.com/rhasspy/espeak-ng/archive/[0-9a-f]*\.zip' /tmp/pp-cmake.txt | head -1)
-          echo "espeak-ng source: $URL"
-          curl -fL -o ../../espeak-ng-source.zip "$URL"
-          echo "$URL" > espeak-ng-SOURCE-URL.txt
-      - name: Test synthesis with both voices (Linux build of the same Piper release)
+      - name: Test synthesis with all three models (Linux build of the same Piper release)
         run: |
           set -e
           cd work
           P=linux/piper/piper
+          L=linux/piper/libespeak-ng.so.1
+          ph() { python3 ../tools/voice_eval/espeak_phonemize.py $L "$PWD/linux/piper" "$1"; }
           echo "Every word made clear. The quick brown fox jumps over the lazy dog." | $P --model pkg/voices/en_GB-cori-high.onnx --output_file uk.wav
-          N=$(basename "$VOICE_US")
-          echo "Every word made clear. The quick brown fox jumps over the lazy dog." | python3 ../tools/voice_eval/espeak_phonemize.py linux/piper/libespeak-ng.so.1 "$PWD/linux/piper" en-us | $P --model pkg/voices/$N.onnx --output_file us.wav
-          echo "love" | python3 ../tools/voice_eval/espeak_phonemize.py linux/piper/libespeak-ng.so.1 "$PWD/linux/piper" en-us | $P --model pkg/voices/$N.onnx --output_file us-love.wav
           echo "serendipity" | $P --model pkg/voices/en_GB-cori-high.onnx --length_scale 1.4 --output_file uk-slow.wav
+          N=$(basename "$VOICE_US")
+          echo "Every word made clear. The quick brown fox jumps over the lazy dog." | ph en-us | $P --model pkg/voices/$N.onnx --output_file us.wav
+          echo "love" | ph en-us | $P --model pkg/voices/$N.onnx --output_file us-love.wav
+          B=$(basename "$VOICE_UK_BACKUP")
+          for w in bed dead end of could baby; do echo "$w" | ph en-gb-x-rp | $P --model pkg/voices/$B.onnx --output_file uk-backup-$w.wav; done
           ls -l *.wav
           python3 - <<'EOF'
-          import wave
-          for f in ("uk.wav", "us.wav", "uk-slow.wav", "us-love.wav"):
+          import glob, wave
+          for f in sorted(glob.glob("*.wav")):
               w = wave.open(f)
               d = w.getnframes() / w.getframerate()
               print(f, w.getframerate(), "Hz", round(d, 2), "s")
-              assert d > (0.35 if f == "us-love.wav" else 0.5), f
+              assert w.getframerate() == 22050, f
+              assert d > (0.25 if "backup" in f or f == "us-love.wav" else 0.5), f
+              if "backup" in f:
+                  assert d < 2.0, f + " is too long for one short word"
           EOF
       - name: Package and upload to staging
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd work
-          cp ../docs/VOICES_README.txt pkg/README.txt 2>/dev/null || true
-          (cd pkg && zip -r -9 ../unravel-voices.zip .)
-          sha256sum unravel-voices.zip espeak-ng-source.zip
-          zip voice-samples.zip uk.wav us.wav uk-slow.wav us-love.wav
-          gh release upload staging -R "$GITHUB_REPOSITORY" --clobber unravel-voices.zip espeak-ng-source.zip voice-samples.zip
+          (cd pkg && zip -r -9 ../unravel-voices-$VOICES_VERSION.zip .)
+          sha256sum unravel-voices-$VOICES_VERSION.zip espeak-ng-source.zip
+          zip voice-samples-$VOICES_VERSION.zip *.wav
+          # Versioned names: the packages of earlier versions in staging are left as they are.
+          gh release upload staging -R "$GITHUB_REPOSITORY" --clobber unravel-voices-$VOICES_VERSION.zip voice-samples-$VOICES_VERSION.zip

@@ -88,6 +88,8 @@ public sealed class PiperEngine
         var voices = Path.Combine(speechDirectory, "voices");
         UkVoice = new VoiceInfo(Accent.UK, "Cori (British English)", Path.Combine(voices, "en_GB-cori-high.onnx"),
             "Synthesized British English voice (Piper model en_GB-cori-high, trained on public-domain LibriVox recordings)");
+        UkBackupVoice = new VoiceInfo(Accent.UK, "Cori (British English, backup model)", Path.Combine(voices, "en_GB-cori-medium.onnx"),
+            "Synthesized British English voice (Piper model en_GB-cori-medium: the same reader, Cori Samuel, from the Hi-Fi TTS dataset, CC BY 4.0); used only for words the main British model cannot say cleanly");
         // 1.0.1: en_US-ljspeech-high was replaced. That model was trained on British (eSpeak "en") phonemes,
         // so it said e.g. "schedule" the British way, and it squeezed single words to about 0.2 s.
         UsVoice = new VoiceInfo(Accent.US, "Kathleen (American English)", Path.Combine(voices, "en_US-kathleen-medium.onnx"),
@@ -139,34 +141,48 @@ public sealed class PiperEngine
         try
         {
             LastWarning = null;
-            var input = text;
-            if (voice.PhonemizerVoice != null)
-            {
-                // Newer voices: phonemise here (American eSpeak voice, diphthongs as single tokens);
-                // the voice's config puts Piper in text mode so it reads these phonemes directly.
-                var phonemizer = EspeakPhonemizer.Open(Path.GetDirectoryName(_piperExe)!);
-                input = phonemizer.Phonemize(text, voice.PhonemizerVoice, voice.PhonemeReplacements);
-                if (input.Length == 0) throw new InvalidOperationException("Nothing to pronounce.");
-            }
-            // Neural voices are random: now and then a short word comes out as seconds of babble (seen with the
-            // British voice for "and", "bed", "good"...). Make up to MaxBatches x CandidatesPerBatch takes in one
-            // engine run per batch and keep the first whose speech length is plausible for the text.
-            if (voice.PhonemizerVoice == null && text.Length > 0 && char.IsLetterOrDigit(text[^1])) input += ".";
+            LastUsedBackup = false;
             string? chosen = null, best = null;
-            var all = new List<string>();
             double bestLen = double.MaxValue;
-            for (int batch = 0; batch < MaxBatches && chosen == null; batch++)
+            var all = new List<string>();
+            // Neural voices are random: now and then a short word comes out as seconds of babble (seen with the
+            // British voice for "and", "bed", "good"...). Make up to MaxBatches x CandidatesPerBatch takes, one
+            // engine run per batch, and keep the first whose speech length is plausible for the text.
+            async Task TryVoiceAsync(VoiceInfo v, string tag)
             {
-                var outs = Enumerable.Range(0, CandidatesPerBatch).Select(i => $"{tmp}.{batch}{i}.wav").ToList();
-                all.AddRange(outs);
-                await RunPiperAsync(voice, input, outs, speed, ct).ConfigureAwait(false);
-                foreach (var o in outs)
+                var input = text;
+                if (v.PhonemizerVoice != null)
                 {
-                    if (!File.Exists(o) || new FileInfo(o).Length <= 44) continue;
-                    var len = SpeechSeconds(WavFile.Read(o));
-                    if (len <= MaxPlausibleSpeech(text, speed)) { chosen = o; break; }
-                    if (len < bestLen) { bestLen = len; best = o; }
+                    // Newer voices: phonemise here (eSpeak voice from the config, diphthongs as single tokens);
+                    // the voice's config puts Piper in text mode so it reads these phonemes directly.
+                    var phonemizer = EspeakPhonemizer.Open(Path.GetDirectoryName(_piperExe)!);
+                    input = phonemizer.Phonemize(text, v.PhonemizerVoice, v.PhonemeReplacements);
+                    if (input.Length == 0) throw new InvalidOperationException("Nothing to pronounce.");
                 }
+                else if (char.IsLetterOrDigit(text[^1])) input += "."; // a sentence end makes the older model stop cleanly
+                for (int batch = 0; batch < MaxBatches && chosen == null; batch++)
+                {
+                    var outs = Enumerable.Range(0, CandidatesPerBatch).Select(i => $"{tmp}.{tag}{batch}{i}.wav").ToList();
+                    all.AddRange(outs);
+                    await RunPiperAsync(v, input, outs, speed, ct).ConfigureAwait(false);
+                    foreach (var o in outs)
+                    {
+                        if (!File.Exists(o) || new FileInfo(o).Length <= 44) continue;
+                        var w = WavFile.Read(o);
+                        if (w.SampleRate != voice.SampleRate) continue;
+                        var len = SpeechSeconds(w);
+                        if (len <= MaxPlausibleSpeech(text, speed)) { chosen = o; break; }
+                        if (len < bestLen) { bestLen = len; best = o; }
+                    }
+                }
+            }
+            await TryVoiceAsync(voice, "a").ConfigureAwait(false);
+            // 1.0.2: for the few words the British "high" model cannot say cleanly (bed, dead, end, of, could...),
+            // use the newer model of the same reader, Cori Samuel (en_GB-cori-medium), for that word only.
+            if (chosen == null && accent == Accent.UK && UkBackupVoice.Available && UkBackupVoice.SampleRate == voice.SampleRate)
+            {
+                await TryVoiceAsync(UkBackupVoice, "b").ConfigureAwait(false);
+                if (chosen != null) LastUsedBackup = true;
             }
             bool verified = chosen != null;
             chosen ??= best ?? throw new InvalidOperationException("The speech engine produced no audio.");
@@ -210,6 +226,12 @@ public sealed class PiperEngine
 
     /// <summary>Set when the last request could not pass the length check (the audio was still played, but not cached).</summary>
     public string? LastWarning { get; private set; }
+
+    /// <summary>True when the last British clip came from <see cref="UkBackupVoice"/>.</summary>
+    public bool LastUsedBackup { get; private set; }
+
+    /// <summary>Same reader as the British voice (Cori Samuel), newer model; used only for words the main model babbles.</summary>
+    public VoiceInfo UkBackupVoice { get; }
 
     /// <summary>
     /// Longest plausible speech for a text at the given speed: 0.55 s plus 0.11 s per letter or digit.
