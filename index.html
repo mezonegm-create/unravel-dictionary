@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unravel — قاموس إنجليزي متقدم مجاني لويندوز</title>
+<meta name="claude:search" content="A bilingual Arabic and English landing page for Unravel, a free open-source offline English–English dictionary for Windows. Visitors read about its features, see real screenshots, hear its UK and US pronunciation, watch a demo video and download the installer or portable version from GitHub. Glossy blue and pale yellow design matching the app, with an explanation of the Windows SmartScreen warning.">
+<meta name="description" content="Unravel: free, offline, open-source English dictionary for Windows with 171,639 headwords, UK and US pronunciation, smart search and learning tools.">
+<link rel="icon" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,600;0,8..60,700;1,8..60,500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1526);--alt:light-dark(#fdf1cc,#14233d);--card:light-dark(#ffffff,#13223b);--ink:light-dark(#14161a,#e9eef7);--mute:light-dark(#4d5666,#a9b6cc);--line:light-dark(#d9dee6,#24375a);
+--deep:#0e2a55;--blue:#1d4e92;--blue2:#2f6ec0;--sky:#7db4ec;--head:light-dark(#1a3fd6,#8fb0ff);--band:#fce6a6;--gold:#f2b705;--teal:#17a39a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 "Readex Pro",system-ui,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+html[lang=ar] [data-l=en],html[lang=en] [data-l=ar]{display:none!important}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+.serif{font-family:"Source Serif 4",Georgia,serif}
+h1,h2,h3{line-height:1.15;margin:0}
+h2{font-size:clamp(28px,4vw,44px);font-weight:700;letter-spacing:-.01em}
+h3{font-size:22px;font-weight:600}
+p{margin:0}
+.lead{font-size:18px;color:var(--mute);max-width:62ch}
+section{padding:88px 0}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:12px 26px;border-radius:999px;font-weight:600;font-size:17px;line-height:1.2;font-family:inherit;text-decoration:none;cursor:pointer;border:0}
+.gold{color:#2a1d00;background:linear-gradient(#ffe27a,#f2b705 60%,#d99a00);box-shadow:0 2px 0 #a87400,0 10px 24px -8px #f2b70588,inset 0 1px 0 #fff8}
+.gold:hover{filter:brightness(1.05)}
+.ghost{color:#fff;border:1.5px solid #ffffff70;background:#ffffff14}
+.ghost:hover{background:#ffffff26}
+.btn:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #ffe27a;outline-offset:3px}
+svg.i{width:22px;height:22px;flex:none}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:linear-gradient(#2f6ec0f2,#1d4e92f2);backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid #0e2a55}
+header .w{display:flex;align-items:center;gap:18px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:"Source Serif 4",serif;font-weight:700;font-size:24px}
+.brand img{width:36px;height:36px}
+nav{display:flex;gap:4px;margin-inline-start:auto;flex-wrap:wrap}
+nav a{text-decoration:none;padding:8px 12px;border-radius:10px;font-size:15px;opacity:.92}
+nav a:hover{background:#ffffff1f}
+.lang{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #ffffff80;background:#ffffff18;color:#fff;font-weight:600;font-size:15px;font-family:inherit;cursor:pointer}
+.hd{min-height:44px;padding:0 18px;font-size:15px}
+@media(max-width:900px){nav{display:none}.lang{margin-inline-start:auto}}
+@media(max-width:480px){.hd{display:none}}
+
+/* hero */
+.hero{color:#fff;background:radial-gradient(120% 60% at 50% -10%,#8cc0f4 0,transparent 55%),linear-gradient(180deg,#3c82d6 0,#2a63ae 45%,#163f7a 80%,#0e2a55 100%);padding:64px 0 0;overflow:hidden}
+.hero .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:48px;align-items:center}
+.hero h1{font-size:clamp(38px,5.6vw,64px);font-weight:700;line-height:1.08}
+.hero h1 .serif{display:block;font-size:.62em;font-weight:600;color:var(--band);margin-bottom:10px;letter-spacing:.01em}
+.hero .sub{font-size:19px;opacity:.93;margin:22px 0 30px;max-width:54ch}
+.tag{font-family:"Source Serif 4",serif;font-style:italic;font-size:21px;color:#fce6a6;margin-top:14px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px;padding:0;list-style:none}
+.chips li{font-size:14px;padding:6px 14px;border-radius:999px;background:#0e2a5566;border:1px solid #ffffff2e}
+.meta{font-size:14px;opacity:.85;margin-top:14px;min-height:1.7em}
+.shot{position:relative;align-self:end;margin-bottom:-6px}
+.shot img{filter:drop-shadow(0 30px 50px #061a3a99);width:100%}
+.shot::before{content:"";position:absolute;inset:10% 5% 0;background:radial-gradient(closest-side,#7db4ec66,transparent);z-index:-1}
+@media(max-width:900px){.hero .w{grid-template-columns:1fr}.hero{padding-top:44px}}
+
+/* facts */
+.facts{background:var(--bg);padding:0;border-bottom:1px solid var(--line)}
+.facts .w{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.fact{padding:34px 20px;text-align:center;border-inline-start:1px solid var(--line)}
+.fact:first-child{border-inline-start:0}
+.fact b{display:block;font-size:clamp(30px,4vw,44px);color:var(--head);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.fact span{color:var(--mute);font-size:15px}
+@media(max-width:700px){.facts .w{grid-template-columns:1fr 1fr}.fact:nth-child(3){border-inline-start:0}.fact{border-top:1px solid var(--line)}}
+
+/* features */
+.head{text-align:center;margin-bottom:56px}
+.head .lead{margin:16px auto 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:56px;align-items:center;margin-bottom:96px}
+.row:last-child{margin-bottom:0}
+.row.flip .pic{order:-1}
+.row h3{font-size:clamp(24px,2.8vw,32px);margin-bottom:14px}
+.row p{color:var(--mute)}
+.row ul{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.row li{position:relative;padding-inline-start:30px}
+.row li::before{content:"";position:absolute;inset-inline-start:0;top:.55em;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8cc0f4,#2f6ec0)}
+.kbd{font:600 14px/1 "Readex Pro",sans-serif;padding:4px 8px;border-radius:7px;background:var(--alt);border:1px solid var(--line);white-space:nowrap;direction:ltr;display:inline-block}
+.pic img{filter:drop-shadow(0 18px 34px #0e2a5540)}
+.stack2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.stack3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end}
+.ex{direction:ltr;unicode-bidi:isolate}
+@media(max-width:900px){.row{grid-template-columns:1fr;gap:28px;margin-bottom:72px}.row.flip .pic{order:0}}
+
+/* voice card */
+.voice{background:linear-gradient(#fdf1cc,#fce6a6);color:#14161a;border-radius:26px;padding:34px;box-shadow:0 20px 40px -18px #0e2a5555;border:1px solid #e9cf7c}
+.voice .word{direction:ltr;text-align:left;font-family:"Source Serif 4",serif;font-size:56px;font-weight:700;color:#1a3fd6;line-height:1}
+.voice .pos{direction:ltr;text-align:left;font-family:"Source Serif 4",serif;font-style:italic;color:#4d5666;margin:8px 0 22px}
+.speak{display:grid;grid-template-columns:1fr 1fr;gap:14px;direction:ltr}
+.speak button{min-height:76px;border-radius:18px;border:1.5px solid #0d6e68;color:#fff;font:600 18px/1.2 "Readex Pro",sans-serif;cursor:pointer;background:linear-gradient(#5fd3c9,#17a39a 55%,#0f7f78);box-shadow:0 3px 0 #0b5e59,inset 0 1px 0 #fff8;display:flex;align-items:center;justify-content:center;gap:10px}
+.speak button small{display:block;font-weight:400;font-size:13px;opacity:.92}
+.speak button.on{filter:brightness(1.12)}
+.voice .note{font-size:13.5px;color:#4d5666;margin-top:16px}
+
+/* themes */
+.alt{background:var(--alt)}
+.gal{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 18px}
+.gal figure{flex:0 0 min(78%,380px);scroll-snap-align:center;margin:0}
+.gal figcaption{text-align:center;font-weight:600;margin-top:8px}
+.galnav{display:flex;justify-content:center;gap:10px;margin-top:8px}
+.galnav button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+
+/* video */
+.vid{background:linear-gradient(180deg,#163f7a,#0e2a55);color:#fff}
+.vid .lead{color:#d6e4f7}
+.vid video{width:100%;border-radius:18px;box-shadow:0 30px 60px -20px #000a;background:#000;margin-top:40px;aspect-ratio:16/9}
+
+/* download */
+.dl{background:var(--alt)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:30px;display:flex;flex-direction:column;gap:12px;box-shadow:0 14px 30px -18px #0e2a5540}
+.card.main{border:2px solid var(--gold)}
+.card .badge{align-self:flex-start;font-size:13px;font-weight:600;padding:4px 12px;border-radius:999px;background:var(--band);color:#3d2b00}
+.card .size{color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
+.card .btn{margin-top:auto;justify-content:center}
+.blue{color:#fff;background:linear-gradient(#6fa9e8,#2f6ec0 55%,#1f5299);box-shadow:0 2px 0 #163f7a,inset 0 1px 0 #fff6}
+.req{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+.req div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;font-size:15px}
+.req b{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.more{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:15px}
+.more a{color:var(--head);font-weight:500}
+@media(max-width:800px){.cards{grid-template-columns:1fr}.req{grid-template-columns:1fr 1fr}}
+
+/* smartscreen */
+.ss .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:start}
+.steps{counter-reset:s;list-style:none;padding:0;margin:26px 0 0;display:grid;gap:14px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:start}
+.steps li::before{content:counter(s);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(#6fa9e8,#2f6ec0)}
+.win{direction:ltr;text-align:left;font-family:"Segoe UI",system-ui,sans-serif;background:#0b5cad;color:#fff;border-radius:6px;padding:26px 28px 20px;box-shadow:0 24px 50px -20px #000b;max-width:520px}
+.win .t{font-size:26px;font-weight:300;margin-bottom:12px}
+.win p{font-size:14px;opacity:.95}
+.win .mi{text-decoration:underline;margin-top:10px;display:inline-block;font-size:14px}
+.win .meta2{font-size:14px;margin-top:14px;line-height:1.6}
+.win .bar{display:flex;justify-content:flex-end;gap:10px;margin-top:26px}
+.win .bar span{border:1.5px solid #fff;padding:6px 20px;font-size:14px}
+.win .bar .hl{box-shadow:0 0 0 3px #ffe27a}
+.mark{position:relative;display:inline-block}
+.mark::after{content:"";position:absolute;inset:-6px -8px;border:3px solid #ffe27a;border-radius:8px}
+.illo{font-size:13px;color:var(--mute);margin:10px 2px 26px}
+.check{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;margin-top:30px}
+.check h3{font-size:19px;margin-bottom:10px}
+.check ul{margin:0;padding-inline-start:20px;display:grid;gap:8px;color:var(--mute)}
+.code{display:flex;gap:8px;align-items:stretch;margin-top:14px;direction:ltr}
+.code code{flex:1;background:#0e2a55;color:#e9eef7;border-radius:12px;padding:12px 14px;font:14px/1.5 Consolas,ui-monospace,monospace;overflow-wrap:anywhere}
+.copy{min-width:88px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;min-height:44px}
+@media(max-width:900px){.ss .w{grid-template-columns:1fr;gap:30px}}
+
+/* trust */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:30px}
+.box h3{margin-bottom:12px}
+.box p,.box li{color:var(--mute);font-size:15.5px}
+.box ul{padding-inline-start:20px;margin:12px 0 0;display:grid;gap:8px}
+.box a{color:var(--head)}
+@media(max-width:800px){.two{grid-template-columns:1fr}}
+
+/* faq */
+details{border-bottom:1px solid var(--line);padding:18px 4px}
+summary{cursor:pointer;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px;min-height:44px;align-items:center}
+summary::after{content:"+";font-size:26px;color:var(--head);line-height:1}
+details[open] summary::after{content:"−"}
+details p{color:var(--mute);margin-top:8px;max-width:75ch}
+.faq{max-width:860px;margin:0 auto}
+
+footer{background:#0e2a55;color:#cfdcf0;padding:48px 0;font-size:15px}
+footer .w{display:flex;flex-wrap:wrap;gap:20px 40px;justify-content:space-between;align-items:center}
+footer .brand{color:#fff}
+footer a{color:#fff}
+.ltr{direction:ltr;unicode-bidi:isolate}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+ <div class="w">
+  <a class="brand" href="#top"><img src="img/icon.png" alt="" width="36" height="36">Unravel</a>
+  <nav aria-label="Sections">
+   <a href="#features"><span data-l="ar">المميزات</span><span data-l="en">Features</span></a>
+   <a href="#voices"><span data-l="ar">النطق</span><span data-l="en">Pronunciation</span></a>
+   <a href="#demo"><span data-l="ar">الفيديو</span><span data-l="en">Video</span></a>
+   <a href="#download"><span data-l="ar">التحميل</span><span data-l="en">Download</span></a>
+   <a href="#faq"><span data-l="ar">أسئلة</span><span data-l="en">FAQ</span></a>
+  </nav>
+  <button class="lang" id="lang" type="button"><span data-l="ar">English</span><span data-l="en">العربية</span></button>
+  <a class="btn gold hd" href="#download"><span data-l="ar">تحميل مجاني</span><span data-l="en">Free download</span></a>
+ </div>
+</header>
+
+<main id="top">
+<section class="hero">
+ <div class="w">
+  <div style="padding-bottom:56px">
+   <h1><span class="serif">Unravel</span>
+    <span data-l="ar">قاموس إنجليزي–إنجليزي متقدم، مجاني وبيشتغل من غير إنترنت</span>
+    <span data-l="en">An advanced English dictionary, free and fully offline</span></h1>
+   <p class="tag" lang="en">Every Word Made Clear.</p>
+   <p class="sub">
+    <span data-l="ar">١٧١٬٦٣٩ كلمة ومصطلح، نطق بريطاني وأمريكي على جهازك، بحث بيفهم الأخطاء وتصريفات الأفعال، وبحث سريع من أي برنامج بضغطة واحدة. من غير حساب ولا إعلانات ولا تتبع.</span>
+    <span data-l="en">171,639 headwords, British and American pronunciation on your PC, search that understands typos and inflections, and instant lookup from any app. No account, no ads, no tracking.</span>
+   </p>
+   <div class="ctas">
+    <a class="btn gold" href="#download" id="heroDl"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg><span data-l="ar">حمّل لويندوز</span><span data-l="en">Download for Windows</span></a>
+    <a class="btn ghost" href="https://github.com/mezonegm-create/unravel-dictionary"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.2-3.4-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg><span data-l="ar">الكود على GitHub</span><span data-l="en">Source on GitHub</span></a>
+   </div>
+   <p class="meta" id="heroMeta"><span data-l="ar">Windows 10 و 11 · 64-bit</span><span data-l="en">Windows 10 and 11 · 64-bit</span></p>
+   <ul class="chips">
+    <li><span data-l="ar">مجاني ومفتوح المصدر</span><span data-l="en">Free and open source</span></li>
+    <li><span data-l="ar">بيشتغل من غير إنترنت</span><span data-l="en">Works offline</span></li>
+    <li><span data-l="ar">صوتين UK و US</span><span data-l="en">UK and US voices</span></li>
+   </ul>
+  </div>
+  <div class="shot"><img src="img/hero.webp" width="1000" height="900" alt="" data-alt-ar="نافذة Unravel الحقيقية وهي بتعرض كلمة love" data-alt-en="The real Unravel window showing the entry for love"></div>
+ </div>
+</section>
+
+<section class="facts" aria-label="Facts">
+ <div class="w">
+  <div class="fact"><b>171,639</b><span data-l="ar">كلمة ومصطلح رئيسي</span><span data-l="en">headwords</span></div>
+  <div class="fact"><b>UK + US</b><span data-l="ar">نطق بصوتين مختلفين</span><span data-l="en">two different voices</span></div>
+  <div class="fact"><b>0</b><span data-l="ar">إعلانات أو تتبع أو حسابات</span><span data-l="en">ads, tracking or accounts</span></div>
+  <div class="fact"><b><span data-l="ar">أوفلاين</span><span data-l="en">Offline</span></b><span data-l="ar">من غير إنترنت بعد التثبيت</span><span data-l="en">after installation</span></div>
+ </div>
+</section>
+
+<section id="features">
+ <div class="w">
+  <div class="head">
+   <h2><span data-l="ar">كل اللي تحتاجه عشان تفهم الكلمة</span><span data-l="en">Everything you need to understand a word</span></h2>
+   <p class="lead"><span data-l="ar">كل الصور اللي هنا من البرنامج الحقيقي، اتصورت تلقائيًا أثناء اختباره على ويندوز.</span><span data-l="en">Every picture here is the real app, captured automatically while it was tested on Windows.</span></p>
+  </div>
+
+  <div class="row">
+   <div>
+    <h3><span data-l="ar">نافذة قراءة كبيرة ومريحة للعين</span><span data-l="en">A large window that is easy on the eyes</span></h3>
+    <p><span data-l="ar">بتفتح بحجم حوالي 1000×900 وبتتظبط على شاشتك، بخط كبير وواضح: الكلمة 38 والتعريف 23 والأمثلة 21 بكسل.</span><span data-l="en">Opens at about 1000 × 900, fitted to your screen, with large clear type: headword 38 px, definitions 23 px, examples 21 px.</span></p>
+    <ul>
+     <li><span data-l="ar">حجم الخط من 14 لـ 40، والتكبير من 75% لـ 200%</span><span data-l="en">Text from 14 to 40 px, zoom 75–200 %</span></li>
+     <li><span data-l="ar">ملء الشاشة، وضع مصغّر، ودايمًا فوق البرامج</span><span data-l="en">Full screen, compact mode and always on top</span></li>
+     <li><span data-l="ar">تعريفات، أمثلة، قواعد، تصريفات، مرادفات، أضداد، عائلة الكلمة، تعبيرات، أفعال مركّبة وأصل الكلمة، على حسب المتاح في المصدر</span><span data-l="en">Definitions, examples, grammar, inflections, synonyms, antonyms, word family, idioms, phrasal verbs and etymology, where the source has them</span></li>
+    </ul>
+   </div>
+   <div class="pic"><img src="img/set.webp" width="1920" height="1032" loading="lazy" alt="" data-alt-ar="Unravel مكبّر على كل الشاشة وبيعرض كلمة set الطويلة" data-alt-en="Unravel maximised showing the long entry for set"></div>
+  </div>
+
+  <div class="row flip">
+   <div>
+    <h3><span data-l="ar">بحث ذكي بيفهم إنت تقصد إيه</span><span data-l="en">Search that knows what you meant</span></h3>
+    <p><span data-l="ar">النتايج بتظهر وإنت بتكتب. اكتب الكلمة بأي شكل وهو يوصلك للأصل.</span><span data-l="en">Results appear as you type. Type a word in any form and it takes you to the right entry.</span></p>
+    <ul>
+     <li><span data-l="ar">التصريفات: <span class="ex">went → go</span> و <span class="ex">children → child</span> و <span class="ex">mice → mouse</span></span><span data-l="en">Inflections: went → go, children → child, mice → mouse</span></li>
+     <li><span data-l="ar">اقتراحات لو الكلمة مكتوبة غلط</span><span data-l="en">Suggestions when a word is misspelled</span></li>
+     <li><span data-l="ar">الإملاء البريطاني والأمريكي: <span class="ex">colour → color</span></span><span data-l="en">British and American spellings: colour → color</span></li>
+     <li><span data-l="ar">تعبيرات وأفعال مركّبة زي <span class="ex">give up</span>، وبحث جوه التعريفات والأمثلة</span><span data-l="en">Idioms and phrasal verbs like give up, and full-text search in definitions and examples</span></li>
+     <li><span data-l="ar">أي كلمة في التعريف تدوس عليها تفتح معناها</span><span data-l="en">Click any word in an entry to look it up</span></li>
+    </ul>
+   </div>
+   <div class="pic stack2">
+    <img src="img/went.webp" width="1000" height="900" loading="lazy" alt="" data-alt-ar="البحث عن went بيفتح go" data-alt-en="Searching went opens go">
+    <img src="img/typo.webp" width="1000" height="900" loading="lazy" alt="" data-alt-ar="اقتراحات لكلمة مكتوبة غلط" data-alt-en="Suggestions for a misspelled word">
+   </div>
+  </div>
+
+  <div class="row" id="voices">
+   <div>
+    <h3><span data-l="ar">نطق بريطاني وأمريكي، على جهازك</span><span data-l="en">British and American pronunciation, on your PC</span></h3>
+    <p><span data-l="ar">صوتين عصبيين مختلفين بيطلعوا النطق على جهازك من غير إنترنت، مع الـ IPA للهجتين لما يكون موجود في المصدر. الأصوات مولّدة بالكمبيوتر، والبرنامج بيقول ده بوضوح.</span><span data-l="en">Two different neural voices generate speech on your computer without internet, with IPA for both accents where the source gives it. The voices are computer-generated, and the app says so.</span></p>
+    <ul>
+     <li><span data-l="ar">انطق الكلمة أو أي مثال</span><span data-l="en">Speak the headword or any example</span></li>
+     <li><span data-l="ar">سرعة أبطأ وتكرار</span><span data-l="en">Slower speed and repeat</span></li>
+     <li><span data-l="ar"><span class="kbd">Ctrl+1</span> بريطاني · <span class="kbd">Ctrl+2</span> أمريكي</span><span data-l="en"><span class="kbd">Ctrl+1</span> UK · <span class="kbd">Ctrl+2</span> US</span></li>
+    </ul>
+   </div>
+   <div class="voice">
+    <div class="word">love</div>
+    <div class="pos">noun · verb &nbsp; UK /lʌv/ &nbsp; US /lʌv/</div>
+    <div class="speak">
+     <button type="button" data-a="media/uk-love.mp3"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>UK<small>Cori</small></span></button>
+     <button type="button" data-a="media/us-love.mp3"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>US<small>Kathleen</small></span></button>
+    </div>
+    <p class="note"><span data-l="ar">دوس واسمع: الصوت ده طالع من البرنامج نفسه أثناء الاختبار.</span><span data-l="en">Tap to listen: this audio was produced by the app itself during testing.</span></p>
+   </div>
+  </div>
+
+  <div class="row flip">
+   <div>
+    <h3><span data-l="ar">اعرف معنى أي كلمة من أي برنامج</span><span data-l="en">Look up a word from any app</span></h3>
+    <p><span data-l="ar">حدد كلمة في أي برنامج واضغط <span class="kbd">Ctrl+Alt+D</span>، هيظهر لك شباك صغير بالمعنى جنب الماوس.</span><span data-l="en">Select a word in any program and press <span class="kbd">Ctrl+Alt+D</span>: a small window shows its meaning next to the mouse.</span></p>
+    <ul>
+     <li><span data-l="ar">اتجرب تلقائيًا في Notepad و Edge و Chrome و Firefox</span><span data-l="en">Tested automatically in Notepad, Edge, Chrome and Firefox</span></li>
+     <li><span data-l="ar">بيرجع الحافظة زي ما كانت، ومش بيسجل الكيبورد</span><span data-l="en">Puts your clipboard back and never records keystrokes</span></li>
+     <li><span data-l="ar">بيفضل شغال جنب الساعة في شريط المهام</span><span data-l="en">Runs quietly in the notification area</span></li>
+    </ul>
+   </div>
+   <div class="pic"><img src="img/floating.webp" width="975" height="772" loading="lazy" alt="" data-alt-ar="شباك البحث العائم فوق متصفح" data-alt-en="The floating lookup window over a browser"></div>
+  </div>
+
+  <div class="row">
+   <div>
+    <h3><span data-l="ar">أدوات تساعدك تحفظ الكلمات</span><span data-l="en">Tools that help words stick</span></h3>
+    <p><span data-l="ar">احفظ الكلمات اللي بتقابلك وراجعها بطريقة منظمة.</span><span data-l="en">Keep the words you meet and review them properly.</span></p>
+    <ul>
+     <li><span data-l="ar">المفضلة، ملاحظات، قوايم كلمات، وكلمة اليوم</span><span data-l="en">Favourites, notes, vocabulary lists and word of the day</span></li>
+     <li><span data-l="ar">بطاقات مراجعة بالتكرار المتباعد</span><span data-l="en">Flashcards with spaced repetition</span></li>
+     <li><span data-l="ar">اختبارات: المعنى، المرادف، الضد، املأ الفراغ، الاستماع، والتهجئة</span><span data-l="en">Quizzes: meaning, synonym, antonym, fill in the blank, listening and spelling</span></li>
+     <li><span data-l="ar">متابعة التقدم، وتصدير واستيراد CSV، ونسخة احتياطية</span><span data-l="en">Progress, CSV import and export, backup and restore</span></li>
+    </ul>
+   </div>
+   <div class="pic stack3">
+    <img src="img/flash.webp" width="900" height="760" loading="lazy" alt="" data-alt-ar="بطاقات المراجعة" data-alt-en="Flashcards">
+    <img src="img/quiz.webp" width="900" height="760" loading="lazy" alt="" data-alt-ar="اختبار المعنى" data-alt-en="Meaning quiz">
+    <img src="img/progress.webp" width="900" height="760" loading="lazy" alt="" data-alt-ar="صفحة التقدم" data-alt-en="Progress page">
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="alt" id="themes">
+ <div class="w">
+  <div class="head">
+   <h2><span data-l="ar">أربع ثيمات تريح عينك</span><span data-l="en">Four themes for your eyes</span></h2>
+   <p class="lead"><span data-l="ar">الأزرق الكلاسيكي اللامع، القراءة الليلية، الورق الدافي، والتباين العالي. مع تنقل كامل بالكيبورد وأسماء لقارئ الشاشة.</span><span data-l="en">Classic glossy blue, dark reading, warm paper and high contrast, with keyboard navigation and screen-reader names.</span></p>
+  </div>
+  <div class="gal" id="gal" tabindex="0" aria-label="Themes">
+   <figure><img src="img/hero.webp" width="1000" height="900" loading="lazy" alt="Classic"><figcaption><span data-l="ar">الكلاسيكي</span><span data-l="en">Classic</span></figcaption></figure>
+   <figure><img src="img/dark.webp" width="1000" height="900" loading="lazy" alt="Dark reading"><figcaption><span data-l="ar">القراءة الليلية</span><span data-l="en">Dark reading</span></figcaption></figure>
+   <figure><img src="img/warm.webp" width="1000" height="900" loading="lazy" alt="Warm paper"><figcaption><span data-l="ar">الورق الدافي</span><span data-l="en">Warm paper</span></figcaption></figure>
+   <figure><img src="img/contrast.webp" width="1000" height="900" loading="lazy" alt="High contrast"><figcaption><span data-l="ar">التباين العالي</span><span data-l="en">High contrast</span></figcaption></figure>
+  </div>
+  <div class="galnav"><button type="button" id="gp" aria-label="Previous">‹</button><button type="button" id="gn" aria-label="Next">›</button></div>
+ </div>
+</section>
+
+<section class="vid" id="demo">
+ <div class="w">
+  <div class="head" style="margin-bottom:0">
+   <h2><span data-l="ar">شوف البرنامج وهو شغال</span><span data-l="en">See it working</span></h2>
+   <p class="lead"><span data-l="ar">فيديو دقيقتين ونص من البرنامج الحقيقي، بالنطق اللي طلّعه البرنامج نفسه (من الإصدار 1.0.0).</span><span data-l="en">A 2½-minute recording of the real app, with the pronunciation it played (version 1.0.0).</span></p>
+  </div>
+  <video controls preload="none" poster="img/video-poster.webp" src="media/unravel-demo.mp4"></video>
+ </div>
+</section>
+
+<section class="dl" id="download">
+ <div class="w">
+  <div class="head">
+   <h2><span data-l="ar">حمّل Unravel مجانًا</span><span data-l="en">Download Unravel for free</span></h2>
+   <p class="lead" id="relLine"><span data-l="ar">الروابط بتجيب أحدث إصدار منشور على GitHub.</span><span data-l="en">The links always fetch the latest release published on GitHub.</span></p>
+  </div>
+  <div class="cards">
+   <div class="card main">
+    <span class="badge"><span data-l="ar">الأنسب لمعظم الناس</span><span data-l="en">Recommended</span></span>
+    <h3><span data-l="ar">برنامج التثبيت</span><span data-l="en">Installer</span></h3>
+    <p><span data-l="ar">بيتثبت لحسابك بس، من غير صلاحيات المسؤول. التحديثات بتحافظ على بياناتك.</span><span data-l="en">Installs for your Windows user only, no administrator rights needed. Updates keep your data.</span></p>
+    <p class="size ltr" id="setupInfo">Unravel-Setup.exe</p>
+    <a class="btn gold" id="setupBtn" href="https://github.com/mezonegm-create/unravel-dictionary/releases/latest"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg><span data-l="ar">حمّل برنامج التثبيت</span><span data-l="en">Download installer</span></a>
+   </div>
+   <div class="card">
+    <span class="badge"><span data-l="ar">من غير تثبيت</span><span data-l="en">No install</span></span>
+    <h3><span data-l="ar">النسخة المحمولة</span><span data-l="en">Portable</span></h3>
+    <p><span data-l="ar">فك الضغط في أي مكان، حتى فلاشة، وشغّل Unravel.exe. بياناتك بتفضل في فولدر UserData جنبه.</span><span data-l="en">Unzip anywhere, even a USB stick, and run Unravel.exe. Your data stays in the UserData folder next to it.</span></p>
+    <p class="size ltr" id="portInfo">Unravel-Portable.zip</p>
+    <a class="btn blue" id="portBtn" href="https://github.com/mezonegm-create/unravel-dictionary/releases/latest"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg><span data-l="ar">حمّل النسخة المحمولة</span><span data-l="en">Download portable</span></a>
+   </div>
+  </div>
+  <div class="req">
+   <div><b><span data-l="ar">النظام</span><span data-l="en">System</span></b><span data-l="ar">Windows 10 (1809 أو أحدث) أو Windows 11، ‏64-bit</span><span data-l="en">Windows 10 (1809 or later) or 11, 64-bit</span></div>
+   <div><b><span data-l="ar">المساحة</span><span data-l="en">Disk</span></b><span data-l="ar">حوالي 600 ميجا</span><span data-l="en">About 600 MB</span></div>
+   <div><b><span data-l="ar">الرامات</span><span data-l="en">Memory</span></b><span data-l="ar">4 جيجا مُفضّل</span><span data-l="en">4 GB recommended</span></div>
+   <div><b><span data-l="ar">برامج إضافية</span><span data-l="en">Extras</span></b><span data-l="ar">ولا حاجة، كل حاجة جوه</span><span data-l="en">None, everything is included</span></div>
+  </div>
+  <div class="more">
+   <a id="sumsLink" href="https://github.com/mezonegm-create/unravel-dictionary/releases/latest"><span data-l="ar">ملف SHA256SUMS</span><span data-l="en">SHA256SUMS file</span></a>
+   <a id="srcLink" href="https://github.com/mezonegm-create/unravel-dictionary"><span data-l="ar">الكود المصدري</span><span data-l="en">Source code</span></a>
+   <a href="https://github.com/mezonegm-create/unravel-dictionary/releases"><span data-l="ar">كل الإصدارات</span><span data-l="en">All releases</span></a>
+   <a href="https://github.com/mezonegm-create/unravel-dictionary/blob/main/docs/INSTALL.md"><span data-l="ar">دليل التثبيت</span><span data-l="en">Installation guide</span></a>
+  </div>
+ </div>
+</section>
+
+<section class="ss" id="smartscreen">
+ <div class="w">
+  <div>
+   <h2><span data-l="ar">لو ويندوز ظهر لك تحذير أزرق</span><span data-l="en">If Windows shows a blue warning</span></h2>
+   <p class="lead" style="margin-top:16px"><span data-l="ar">أول مرة تشغّل البرنامج، ممكن يظهر لك "Windows protected your PC". ده بيحصل لأن Unravel لسه مش موقّع رقميًا بشهادة توقيع، فويندوز مش عارف مين الناشر. ده معتاد مع البرامج المجانية الجديدة، ومعناه إن ويندوز مش متعرّف على الناشر، مش إنه لقى مشكلة في الملف.</span><span data-l="en">The first time you run it, Windows may say "Windows protected your PC". This happens because Unravel is not yet signed with a code-signing certificate, so Windows does not know the publisher. It is common for new free programs; it means Windows does not recognise the publisher, not that it found a problem in the file.</span></p>
+   <ol class="steps">
+    <li><span><span data-l="ar">دوس على <b class="ltr">More info</b> (في ويندوز العربي غالبًا: "مزيد من المعلومات").</span><span data-l="en">Click <b>More info</b>.</span></span></li>
+    <li><span><span data-l="ar">اتأكد إن اسم الملف <b class="ltr">Unravel-Setup</b>.</span><span data-l="en">Check that the file name is <b>Unravel-Setup</b>.</span></span></li>
+    <li><span><span data-l="ar">دوس <b class="ltr">Run anyway</b> ("تشغيل على أي حال") وكمّل التثبيت عادي.</span><span data-l="en">Click <b>Run anyway</b> and install as usual.</span></span></li>
+   </ol>
+   <p class="illo" style="margin-top:20px"><span data-l="ar">التوقيع الرقمي للبرنامج قيد التجهيز، ولسه ما فيش موافقة أو موعد. لحد ما يتم، التحذير ده هيفضل يظهر أول مرة.</span><span data-l="en">Code signing is being worked on; there is no approval or date yet. Until then this warning will keep appearing on first run.</span></p>
+  </div>
+  <div>
+   <div class="win" role="img" aria-label="Illustration of the Windows SmartScreen dialog">
+    <div class="t">Windows protected your PC</div>
+    <p>Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk.</p>
+    <span class="mi"><span class="mark">More info</span></span>
+    <div class="meta2">App: <span id="winFile">Unravel-Setup.exe</span><br>Publisher: Unknown publisher</div>
+    <div class="bar"><span class="hl">Run anyway</span><span>Don't run</span></div>
+   </div>
+   <p class="illo"><span data-l="ar">رسم توضيحي للشاشة، مش صورة حقيقية منها.</span><span data-l="en">An illustration of the dialog, not a real screenshot.</span></p>
+   <div class="check">
+    <h3><span data-l="ar">عايز تتأكد بنفسك إن الملف سليم؟</span><span data-l="en">Want to check the file yourself?</span></h3>
+    <ul>
+     <li><span data-l="ar">حمّل بس من صفحة الإصدارات الرسمية على GitHub أو من الزراير هنا.</span><span data-l="en">Download only from the official GitHub releases page or the buttons here.</span></li>
+     <li><span data-l="ar">الكود كله مفتوح ومتاح لأي حد يراجعه، والإصدارات بتتبني تلقائيًا على GitHub.</span><span data-l="en">All the code is open for anyone to review, and releases are built automatically on GitHub.</span></li>
+     <li><span data-l="ar">قارن بصمة SHA-256 للملف بالموجود في ملف SHA256SUMS. افتح PowerShell في فولدر التحميل واكتب:</span><span data-l="en">Compare the file's SHA-256 with the one in SHA256SUMS. Open PowerShell in your downloads folder and run:</span></li>
+    </ul>
+    <div class="code"><code id="hashCmd">Get-FileHash .\Unravel-Setup-*.exe -Algorithm SHA256</code><button class="copy" type="button" id="copyBtn"><span data-l="ar">نسخ</span><span data-l="en">Copy</span></button></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="alt">
+ <div class="w two">
+  <div class="box">
+   <h3><span data-l="ar">خصوصيتك محفوظة</span><span data-l="en">Your privacy stays yours</span></h3>
+   <p><span data-l="ar">Unravel مش بيجمع أي حاجة: لا تتبع ولا إحصائيات ولا إعلانات ولا حساب. مش بيتصل بالإنترنت غير لما تطلب تدوّر على تحديثات (أو تفعّل الفحص التلقائي)، وساعتها بيكلّم GitHub بس. المفضلة والملاحظات والقوايم والتقدم كلها على جهازك.</span><span data-l="en">Unravel collects nothing: no tracking, analytics, ads or account. It goes online only when you check for updates (or turn on automatic checks), and then only to GitHub. Favourites, notes, lists and progress stay on your PC.</span></p>
+   <ul>
+    <li><span data-l="ar">تحديثات اختيارية للبرنامج والقاموس كل واحد لوحده</span><span data-l="en">Optional updates for the app and the dictionary, separately</span></li>
+    <li><span data-l="ar">كل تحديث بيتأكد ببصمة SHA-256 وتوقيع على بيانات الإصدار</span><span data-l="en">Every update is checked with SHA-256 and a signature on the release information</span></li>
+    <li><span data-l="ar">التحديثات عمرها ما بتلمس بياناتك الشخصية</span><span data-l="en">Updates never touch your personal data</span></li>
+   </ul>
+  </div>
+  <div class="box">
+   <h3><span data-l="ar">مصادر مفتوحة ومعروفة</span><span data-l="en">Open, credited sources</span></h3>
+   <p><span data-l="ar">المحتوى من مصادر حرة الترخيص، ومفيش أي محتوى من Oxford أو Cambridge أو Longman أو Collins أو Merriam-Webster، ومفيش تعريف مكتوب بالذكاء الاصطناعي.</span><span data-l="en">All content comes from openly licensed sources. Nothing from Oxford, Cambridge, Longman, Collins or Merriam-Webster, and no definition was written by AI.</span></p>
+   <ul class="ltr" style="text-align:start" dir="ltr">
+    <li><a href="https://en.wiktionary.org/">Wiktionary</a> via Wiktextract by Tatu Ylonen (<a href="https://kaikki.org/">kaikki.org</a>) — CC BY-SA 4.0 (also GFDL)</li>
+    <li><a href="https://en-word.net/">Open English WordNet</a> — CC BY 4.0, incorporating Princeton WordNet 3.0</li>
+    <li>wordfreq by Robyn Speer (ranking only) — data CC BY-SA 4.0</li>
+    <li>UK voice en_GB-cori-high by Bryce Beattie, trained on public-domain LibriVox recordings; backup en_GB-cori-medium (Hi-Fi TTS reader Cori Samuel, CC BY 4.0)</li>
+    <li>US voice en_US-kathleen-medium — Open Home Foundation voice-datasets (CC0), base model on NVIDIA Hi-Fi TTS (CC BY 4.0)</li>
+    <li>Piper (MIT) · eSpeak NG (GPL-3.0)</li>
+   </ul>
+   <p style="margin-top:12px"><span data-l="ar">البرنامج: رخصة MIT. قاعدة بيانات القاموس: CC BY-SA 4.0.</span><span data-l="en">Program: MIT License. Dictionary database: CC BY-SA 4.0.</span> <a href="https://github.com/mezonegm-create/unravel-dictionary/blob/main/DATA_LICENSES.md"><span data-l="ar">التفاصيل</span><span data-l="en">Details</span></a></p>
+  </div>
+ </div>
+</section>
+
+<section id="faq">
+ <div class="w faq">
+  <div class="head"><h2><span data-l="ar">أسئلة شائعة</span><span data-l="en">Questions</span></h2></div>
+  <details><summary><span data-l="ar">هو فعلًا مجاني؟</span><span data-l="en">Is it really free?</span></summary><p><span data-l="ar">أيوه. مجاني ومفتوح المصدر بالكامل، من غير إعلانات ولا اشتراكات ولا حساب.</span><span data-l="en">Yes. Free and fully open source, with no ads, subscriptions or account.</span></p></details>
+  <details><summary><span data-l="ar">محتاج إنترنت؟</span><span data-l="en">Do I need the internet?</span></summary><p><span data-l="ar">لأ. بعد التثبيت القاموس والنطق والبحث كلهم بيشتغلوا من غير إنترنت. الإنترنت بس لو عايز تدوّر على تحديث.</span><span data-l="en">No. After installation the dictionary, pronunciation and search all work offline. You only need it to check for updates.</span></p></details>
+  <details><summary><span data-l="ar">ده قاموس إنجليزي–عربي؟</span><span data-l="en">Is it English–Arabic?</span></summary><p><span data-l="ar">لأ، ده قاموس إنجليزي–إنجليزي: التعريفات والأمثلة بالإنجليزي، زي القواميس المتقدمة لمتعلمي الإنجليزي.</span><span data-l="en">No, it is English–English: definitions and examples are in English, like advanced learners' dictionaries.</span></p></details>
+  <details><summary><span data-l="ar">النطق بصوت إنسان حقيقي؟</span><span data-l="en">Is the pronunciation a real human voice?</span></summary><p><span data-l="ar">لأ، الصوتين مولّدين بالكمبيوتر (أصوات عصبية مدرَّبة على تسجيلات حقيقية)، والبرنامج مكتوب فيه كده.</span><span data-l="en">No. Both voices are computer-generated (neural voices trained on real recordings), and the app labels them that way.</span></p></details>
+  <details><summary><span data-l="ar">فيه مستويات CEFR زي A1 و B2؟</span><span data-l="en">Does it show CEFR levels?</span></summary><p><span data-l="ar">لأ، لأننا ما لقيناش قايمة CEFR برخصة حرة. كمان ملاحظات الاستخدام والمتلازمات قليلة، وبعض الكلمات ليها IPA للهجة واحدة بس.</span><span data-l="en">No, because no openly licensed CEFR list was found. Usage notes and collocations are rare, and some words have IPA for only one accent.</span></p></details>
+  <details><summary><span data-l="ar">بيشتغل على ماك أو موبايل؟</span><span data-l="en">Mac or phone?</span></summary><p><span data-l="ar">حاليًا ويندوز 10 و 11 بس (64-bit).</span><span data-l="en">For now Windows 10 and 11 only (64-bit).</span></p></details>
+  <details><summary><span data-l="ar">لقيت غلطة، أبلّغ فين؟</span><span data-l="en">Found a mistake?</span></summary><p><span data-l="ar">افتح بلاغ على <a href="https://github.com/mezonegm-create/unravel-dictionary/issues">GitHub</a>.</span><span data-l="en">Open an issue on <a href="https://github.com/mezonegm-create/unravel-dictionary/issues">GitHub</a>.</span></p></details>
+ </div>
+</section>
+</main>
+
+<footer>
+ <div class="w">
+  <div><a class="brand" href="#top"><img src="img/icon.png" alt="" width="36" height="36">Unravel</a><p class="tag" style="font-size:17px;margin-top:6px" lang="en">Every Word Made Clear.</p></div>
+  <p><span data-l="ar">صنعه معاذ نجم · ‎© 2026 Moaz Negm</span><span data-l="en">Created by Moaz Negm · © 2026 Moaz Negm</span><br><span data-l="ar">البرنامج MIT · القاموس CC BY-SA 4.0 · </span><span data-l="en">Program MIT · Dictionary CC BY-SA 4.0 · </span><a href="https://github.com/mezonegm-create/unravel-dictionary">GitHub</a></p>
+ </div>
+</footer>
+
+<script>
+{
+const REL='https://api.github.com/repos/mezonegm-create/unravel-dictionary/releases/latest';
+const root=document.documentElement;
+let lang='ar', rel=null;
+try{lang=localStorage.getItem('unravel-lang')||''}catch(e){}
+if(location.hash==='#en'||location.hash==='#ar')lang=location.hash.slice(1);
+if(lang!=='ar'&&lang!=='en')lang=(navigator.language||'').toLowerCase().startsWith('ar')?'ar':'ar'; /* Arabic is the default */
+const titles={ar:'Unravel — قاموس إنجليزي متقدم مجاني لويندوز',en:'Unravel — free advanced English dictionary for Windows'};
+const fmtNum=n=>new Intl.NumberFormat(lang==='ar'?'ar-EG':'en-US',{maximumFractionDigits:0}).format(n);
+const mb=b=>Math.round(b/1048576);
+function relText(){
+ if(!rel)return;
+ const d=new Date(rel.published_at).toLocaleDateString(lang==='ar'?'ar-EG':'en-GB',{day:'numeric',month:'long',year:'numeric'});
+ const v=rel.tag_name.replace(/^v/,'');
+ const set=(id,a)=>{const e=document.getElementById(id);if(e&&a)e.textContent=a.name+' · '+fmtNum(mb(a.size))+(lang==='ar'?' ميجا':' MB')};
+ set('setupInfo',rel.setup);set('portInfo',rel.port);
+ const t=lang==='ar'?`أحدث إصدار: ${v} · نُشر ${d}`:`Latest version: ${v} · released ${d}`;
+ document.getElementById('relLine').textContent=t;
+ document.getElementById('heroMeta').textContent=(lang==='ar'?`الإصدار ${v} · Windows 10 و 11 · 64-bit`:`Version ${v} · Windows 10 and 11 · 64-bit`);
+}
+function setLang(l){
+ lang=l;root.lang=l;root.dir=l==='ar'?'rtl':'ltr';document.title=titles[l];
+ for(const i of document.querySelectorAll('[data-alt-ar]'))i.alt=i.dataset['alt'+(l==='ar'?'Ar':'En')];
+ try{localStorage.setItem('unravel-lang',l)}catch(e){}
+ relText();
+}
+document.getElementById('lang').addEventListener('click',()=>setLang(lang==='ar'?'en':'ar'));
+setLang(lang);
+
+/* latest release from GitHub; links fall back to the releases page */
+fetch(REL,{headers:{Accept:'application/vnd.github+json'}}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{
+ const f=re=>j.assets.find(a=>re.test(a.name));
+ rel={tag_name:j.tag_name,published_at:j.published_at,setup:f(/^Unravel-Setup-.*\.exe$/i),port:f(/^Unravel-Portable-.*\.zip$/i)};
+ const sums=f(/^SHA256SUMS\.txt$/i),src=f(/^Unravel-Source-.*\.zip$/i);
+ if(rel.setup){document.getElementById('setupBtn').href=rel.setup.browser_download_url;document.getElementById('winFile').textContent=rel.setup.name;document.getElementById('hashCmd').textContent=`Get-FileHash .\\${rel.setup.name} -Algorithm SHA256`}
+ if(rel.port)document.getElementById('portBtn').href=rel.port.browser_download_url;
+ if(sums)document.getElementById('sumsLink').href=sums.browser_download_url;
+ if(src)document.getElementById('srcLink').href=src.browser_download_url;
+ relText();
+}).catch(()=>{});
+
+/* pronunciation samples */
+let au=null;
+for(const b of document.querySelectorAll('.speak button'))b.addEventListener('click',()=>{
+ if(au){au.pause()}
+ au=new Audio(b.dataset.a);
+ document.querySelectorAll('.speak button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+ au.addEventListener('ended',()=>b.classList.remove('on'));
+ au.play().catch(()=>b.classList.remove('on'));
+});
+
+/* theme gallery */
+const gal=document.getElementById('gal');
+const step=d=>{const f=gal.querySelector('figure');const w=f?f.getBoundingClientRect().width+20:300;gal.scrollBy({left:(root.dir==='rtl'?-d:d)*w,behavior:'smooth'})};
+document.getElementById('gp').addEventListener('click',()=>step(-1));
+document.getElementById('gn').addEventListener('click',()=>step(1));
+gal.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();step(root.dir==='rtl'?1:-1)}if(e.key==='ArrowRight'){e.preventDefault();step(root.dir==='rtl'?-1:1)}});
+
+/* copy hash command */
+document.getElementById('copyBtn').addEventListener('click',async e=>{
+ const b=e.currentTarget;try{await navigator.clipboard.writeText(document.getElementById('hashCmd').textContent);b.textContent=lang==='ar'?'اتنسخ':'Copied'}catch(x){b.textContent=lang==='ar'?'انسخه يدوي':'Copy by hand'}
+});
+}
+</script>
+</body>
+</html>
