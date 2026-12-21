@@ -12,7 +12,7 @@ on:
       db_version:
         description: "Dictionary database version"
         required: true
-        default: "2026.12.1"
+        default: "2026.12.2"
       prerelease:
         description: "Mark as pre-release (use when any critical test failed)"
         type: boolean

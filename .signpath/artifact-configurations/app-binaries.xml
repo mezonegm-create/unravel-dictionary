@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration (draft, to be checked against the configuration SignPath generates from a
+     sample upload). The artifact is a ZIP with Unravel's own binaries from out/Unravel. Third-party files are
+     never part of it. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set>
+      <include path="Unravel.exe" />
+      <include path="Unravel.dll" />
+      <include path="Unravel.Core.dll" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

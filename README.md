@@ -54,7 +54,7 @@ From the [latest release](https://github.com/mezonegm-create/unravel-dictionary/
 | `espeak-ng-source-GPL-3.0.zip` | Source code of eSpeak NG, used by the voice engine (required by its GPL-3.0 licence). |
 | `SHA256SUMS.txt` | SHA-256 checksums of every file. |
 
-**Windows SmartScreen.** Unravel is **not code-signed** (a code-signing certificate costs money every year). Windows may show "Windows protected your PC" the first time. Click **More info → Run anyway**. You can check that your download is genuine by comparing its SHA-256 checksum with `SHA256SUMS.txt`:
+**Windows SmartScreen.** Unravel is **not code-signed** (a code-signing certificate costs money every year; see the [code signing policy](docs/CODE_SIGNING_POLICY.md) for the status). Windows may show "Windows protected your PC" the first time. Click **More info → Run anyway**. You can check that your download is genuine by comparing its SHA-256 checksum with `SHA256SUMS.txt`:
 
 ```
 Get-FileHash .\Unravel-Setup-1.0.2.exe -Algorithm SHA256
@@ -98,7 +98,7 @@ Speech is generated on your computer by [Piper](https://github.com/rhasspy/piper
 
 ## Privacy
 
-Unravel collects nothing. No telemetry, no analytics, no ads, no account. It connects to the internet only when you ask it to check for updates (or turn on automatic checks), and then only to `api.github.com` and GitHub's download servers. Your favourites, notes, lists, history and progress stay in `%LOCALAPPDATA%\Unravel` on your computer. See [SECURITY.md](SECURITY.md).
+Full text: [PRIVACY.md](PRIVACY.md). Unravel collects nothing. No telemetry, no analytics, no ads, no account. It connects to the internet only when you ask it to check for updates (or turn on automatic checks), and then only to `api.github.com` and GitHub's download servers. Your favourites, notes, lists, history and progress stay in `%LOCALAPPDATA%\Unravel` on your computer. See [SECURITY.md](SECURITY.md).
 
 ## Updates
 

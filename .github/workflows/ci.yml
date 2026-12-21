@@ -205,6 +205,49 @@ jobs:
           }
 
       # ------------------------------------------------------------------ packaging
+      # ------------------------------------------------------------------ Windows code signing (Authenticode)
+      # Runs only after the SignPath Foundation has accepted the project and the repository variables
+      # SIGNPATH_ORGANIZATION_ID / SIGNPATH_PROJECT_SLUG and the secret SIGNPATH_API_TOKEN exist. Each request
+      # waits for the maintainer's manual approval in SignPath. Unrelated to the update-manifest signature.
+      - name: Collect Unravel's own binaries for signing
+        id: unsigned-app
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force to-sign/app | Out-Null
+          Copy-Item out/Unravel/Unravel.exe, out/Unravel/Unravel.dll, out/Unravel/Unravel.Core.dll to-sign/app/
+      - name: Upload unsigned binaries
+        id: upload-unsigned-app
+        if: ${{ steps.unsigned-app.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app
+          path: to-sign/app/*
+      - name: Sign the application binaries (SignPath)
+        if: ${{ steps.unsigned-app.outcome == 'success' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: app-binaries
+          github-artifact-id: ${{ steps.upload-unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed/app
+          parameters: |
+            version: ${{ toJSON(env.VERSION) }}
+      - name: Put the signed binaries back and check their signatures
+        if: ${{ steps.unsigned-app.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          foreach ($f in "Unravel.exe", "Unravel.dll", "Unravel.Core.dll") {
+            $sig = Get-AuthenticodeSignature "signed/app/$f"
+            "$f : $($sig.Status) $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne "Valid") { throw "$f is not validly signed" }
+            Copy-Item "signed/app/$f" "out/Unravel/$f" -Force
+          }
       - name: Build installer (Inno Setup)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package }}
         shell: pwsh
@@ -213,6 +256,37 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           & $iscc /DAppVersion=$env:VERSION /DSourceDir="$PWD\out\Unravel" /DOutputDir="$PWD\dist" installer\Unravel.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Upload unsigned installer
+        id: upload-unsigned-setup
+        if: ${{ steps.unsigned-app.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-setup
+          path: dist/Unravel-Setup-${{ env.VERSION }}.exe
+      - name: Sign the installer (SignPath)
+        if: ${{ steps.unsigned-app.outcome == 'success' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.upload-unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed/setup
+          parameters: |
+            version: ${{ toJSON(env.VERSION) }}
+      - name: Put the signed installer back
+        if: ${{ steps.unsigned-app.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $f = "Unravel-Setup-$env:VERSION.exe"
+          $sig = Get-AuthenticodeSignature "signed/setup/$f"
+          "$f : $($sig.Status) $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne "Valid") { throw "$f is not validly signed" }
+          Copy-Item "signed/setup/$f" "dist/$f" -Force
       - name: Portable, source and resource packages, checksums and update manifest
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package }}
         shell: pwsh
