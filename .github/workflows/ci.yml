@@ -204,6 +204,7 @@ jobs:
             # Named by version and branch so a test run never replaces the evidence of another version.
             $ref = ($env:GITHUB_REF_NAME -replace '[^A-Za-z0-9._-]', '-')
             $name = if ($ref -eq 'main') { "test-evidence.zip" } else { "test-evidence-$env:VERSION-$ref.zip" }
+            if ("${{ inputs.small_screen }}" -eq "true") { $name = $name -replace '\.zip$', '-1024x768.zip' }
             Compress-Archive -Path evidence/* -DestinationPath $name -Force
             gh release upload staging -R $env:GITHUB_REPOSITORY --clobber $name
             Get-ChildItem evidence/video/*.mp4 -ErrorAction SilentlyContinue | ForEach-Object { gh release upload staging -R $env:GITHUB_REPOSITORY --clobber $_.FullName }
