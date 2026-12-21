@@ -15,7 +15,7 @@ env:
 
 jobs:
   windows:
-    if: ${{ !contains(github.event.head_commit.message, '[voices-only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[voices-only]') && !contains(github.event.head_commit.message, '[uk-candidates]') }}
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
@@ -93,6 +93,7 @@ jobs:
           gh release upload staging -R $env:GITHUB_REPOSITORY --clobber audit-evidence-2026-12-21.zip
 
   voices:
+    if: ${{ !contains(github.event.head_commit.message, '[uk-candidates]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -123,3 +124,59 @@ jobs:
         run: |
           cd ev && zip -q -r ../audit-voices-2026-12-21.zip . && cd ..
           gh release upload staging -R "$GITHUB_REPOSITORY" --clobber audit-voices-2026-12-21.zip
+
+  uk-candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {key: cori-high-guard, path: "", period: "1", guard: "1"}
+          - {key: en_GB-cori-medium, path: en/en_GB/cori/medium/en_GB-cori-medium, period: "0", guard: "0"}
+          - {key: en_GB-alba-medium, path: en/en_GB/alba/medium/en_GB-alba-medium, period: "0", guard: "0"}
+          - {key: en_GB-northern_english_male-medium, path: en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium, period: "0", guard: "0"}
+          - {key: en_GB-southern_english_female-low, path: en/en_GB/southern_english_female/low/en_GB-southern_english_female-low, period: "0", guard: "0"}
+          - {key: en_GB-jenny_dioco-medium, path: en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium, period: "0", guard: "0"}
+          - {key: en_GB-alan-medium, path: en/en_GB/alan/medium/en_GB-alan-medium, period: "0", guard: "0"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Engine and voice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          curl -fL --retry 5 -o piper.tgz https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz
+          tar -xzf piper.tgz
+          mkdir -p v
+          if [ -z "${{ matrix.path }}" ]; then
+            gh release download v1.0.1 -R "$GITHUB_REPOSITORY" -p "Unravel-Voices-1.0.1.zip" -D pub
+            unzip -q pub/Unravel-Voices-1.0.1.zip -d pub/v
+            cp pub/v/voices/en_GB-cori-high.onnx pub/v/voices/en_GB-cori-high.onnx.json v/
+            echo "MODEL=v/en_GB-cori-high.onnx" >> $GITHUB_ENV
+          else
+            B=https://huggingface.co/rhasspy/piper-voices/resolve/main/${{ matrix.path }}
+            curl -fL --retry 5 -o v/m.onnx "$B.onnx"; curl -fL --retry 5 -o v/m.onnx.json "$B.onnx.json"
+            curl -fL --retry 5 -o v/MODEL_CARD.txt "$(dirname $B)/MODEL_CARD" || true
+            cat v/MODEL_CARD.txt || true
+            echo "MODEL=v/m.onnx" >> $GITHUB_ENV
+          fi
+          pip install faster-whisper==1.1.1 "av<14" requests
+      - name: Scan
+        run: |
+          set -o pipefail
+          mkdir -p ev
+          python tools/voice_eval/uk_candidates.py "$PWD/piper" "$MODEL" tools/voice_eval/audit_words.txt ev/out "${{ matrix.period }}" "${{ matrix.guard }}" | tee ev/summary.txt
+          cp v/MODEL_CARD.txt ev/ 2>/dev/null || true
+          cp v/*.json ev/ 2>/dev/null || true
+      - name: Upload
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -f ev/out/*.wav ev/out/model.onnx
+          cd ev && zip -q -r ../uk-${{ matrix.key }}.zip . && cd ..
+          gh release upload staging -R "$GITHUB_REPOSITORY" --clobber uk-${{ matrix.key }}.zip
