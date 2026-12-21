@@ -15,6 +15,7 @@ env:
 
 jobs:
   windows:
+    if: ${{ !contains(github.event.head_commit.message, '[voices-only]') }}
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
@@ -108,9 +109,10 @@ jobs:
           unzip -q pub/Unravel-Voices-1.0.1.zip -d pub/v
           curl -fL --retry 5 -o piper.tgz https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz
           tar -xzf piper.tgz
-          pip install faster-whisper==1.1.1 "av<14"
+          pip install faster-whisper==1.1.1 "av<14" requests
       - name: Scan 800 common words with both shipped voices
         run: |
+          set -o pipefail
           mkdir -p ev
           python tools/voice_eval/audit_scan.py "$PWD/piper" pub/v/voices/en_GB-cori-high.onnx tools/voice_eval/audit_words.txt ev/uk text | tee ev/uk.txt | tail -3
           python tools/voice_eval/audit_scan.py "$PWD/piper" pub/v/voices/en_US-kathleen-medium.onnx tools/voice_eval/audit_words.txt ev/us phon | tee ev/us.txt | tail -3
