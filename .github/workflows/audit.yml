@@ -26,7 +26,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
-          dotnet build src/Unravel.App -c Release -warnaserror- 2>&1 | Tee-Object evidence/build-log.txt
+          dotnet --info | Out-File evidence/dotnet-info.txt; dotnet build src/Unravel.App -c Release 2>&1 | Tee-Object evidence/build-log.txt
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Select-String -Path evidence/build-log.txt -Pattern "warning" | Select-Object -Unique | Out-File evidence/build-warnings.txt
       - name: Unit tests
