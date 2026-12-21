@@ -150,14 +150,15 @@ public sealed class EntryRenderer
         if (pos < text.Length) target.Add(new Run(text[pos..]));
     }
 
-    private Run Speaker(string text, Accent accent, string label)
+    /// <summary>Speaker icon after a pronunciation or example: a real hyperlink, so it can be reached with Tab and pressed with Enter.</summary>
+    private Hyperlink Speaker(string text, Accent accent, string label)
     {
-        var r = new Run("  ") { FontFamily = (FontFamily)Application.Current.Resources["IconFont"], FontSize = F * 0.8, Cursor = System.Windows.Input.Cursors.Hand };
-        r.SetResourceReference(TextElement.ForegroundProperty, "HeadwordBrush");
-        r.ToolTip = label;
-        r.MouseLeftButtonDown += (_, e) => { e.Handled = true; SpeakRequested?.Invoke(text, accent); };
-        AutomationProperties(r, label);
-        return r;
+        var icon = new Run("  ") { FontFamily = (FontFamily)Application.Current.Resources["IconFont"], FontSize = F * 0.8 };
+        var h = new Hyperlink(icon) { Focusable = true, ToolTip = label };
+        h.SetResourceReference(FrameworkContentElement.StyleProperty, "IconLink");
+        h.Click += (_, _) => SpeakRequested?.Invoke(text, accent);
+        AutomationProperties(h, label);
+        return h;
     }
 
     // ------------------------------------------------------------------ entry
@@ -521,13 +522,23 @@ public sealed class EntryRenderer
         };
         header.SetResourceReference(TextElement.BackgroundProperty, "SectionBrush");
         header.SetResourceReference(TextElement.ForegroundProperty, "BandTextBrush");
-        var toggle = new Run("  ") { FontFamily = (FontFamily)Application.Current.Resources["IconFont"], FontSize = F * 0.7, Cursor = System.Windows.Input.Cursors.Hand };
+        var toggle = new Run("  ") { FontFamily = (FontFamily)Application.Current.Resources["IconFont"], FontSize = F * 0.7 };
         var sec = new DocSection { Name = name, Header = header, Toggle = toggle };
-        toggle.MouseLeftButtonDown += (_, e) => { e.Handled = true; ToggleSection?.Invoke(name); };
-        header.Inlines.Add(toggle);
+        // keyboard access: the arrow is a hyperlink (Tab to it, Enter toggles the section)
+        var toggleLink = new Hyperlink(toggle) { Focusable = true };
+        toggleLink.SetResourceReference(FrameworkContentElement.StyleProperty, "IconLink");
+        toggleLink.SetResourceReference(TextElement.ForegroundProperty, "BandTextBrush");
+        toggleLink.Click += (_, _) => ToggleSection?.Invoke(name);
+        AutomationProperties(toggleLink, "Collapse or expand " + title.ToLowerInvariant());
+        header.Inlines.Add(toggleLink);
         header.Inlines.Add(new Run(title));
         header.Cursor = System.Windows.Input.Cursors.Hand;
-        header.MouseLeftButtonDown += (_, e) => { e.Handled = true; ToggleSection?.Invoke(name); };
+        header.MouseLeftButtonDown += (_, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, toggle) || ReferenceEquals(e.OriginalSource, toggleLink)) return; // the arrow's own Click handles it
+            e.Handled = true;
+            ToggleSection?.Invoke(name);
+        };
         System.Windows.Automation.AutomationProperties.SetName(header, title + " section, click to collapse or expand");
         doc.Blocks.Add(header);
         r.Sections.Add(sec);

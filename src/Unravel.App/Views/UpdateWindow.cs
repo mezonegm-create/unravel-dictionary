@@ -30,7 +30,7 @@ public sealed class UpdateWindow : GlossyWindow
         ResizeMode = ResizeMode.CanResize;
         _check = Ui.Button("Check now", async (_, _) => await CheckAsync(), isDefault: true);
         _installDb = Ui.Button("Install dictionary update", async (_, _) => await InstallDbAsync());
-        _installApp = Ui.Button("Download app update", async (_, _) => await InstallAppAsync());
+        _installApp = Ui.Button(AppServices.Paths.IsPortable ? "Get portable update" : "Download app update", async (_, _) => await InstallAppAsync());
         _rollback = Ui.Button("Undo last dictionary update", (_, _) => Rollback());
         _installDb.IsEnabled = _installApp.IsEnabled = false;
         var p = new StackPanel();
@@ -133,6 +133,20 @@ public sealed class UpdateWindow : GlossyWindow
     {
         var a = _result?.Manifest?.App;
         if (a == null) return;
+        if (AppServices.Paths.IsPortable)
+        {
+            // The installer would add a second, installed copy that keeps its data elsewhere; the portable
+            // edition is updated by unzipping the new portable package and moving the UserData folder into it.
+            var page = _result?.Manifest?.ReleaseUrl;
+            bool pageOk = Uri.TryCreate(page, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase);
+            if (MessageWindow.Confirm(this, "Update the portable edition",
+                    $"This is the portable edition. To update it, download Unravel-Portable-{a.Version}.zip from the release page, unzip it, and copy your UserData folder (next to this Unravel.exe) into the new folder. Open the release page now?") && pageOk)
+            {
+                try { Process.Start(new ProcessStartInfo(u!.AbsoluteUri) { UseShellExecute = true }); } catch { }
+            }
+            _status.Text = $"Portable edition: download Unravel-Portable-{a.Version}.zip and copy your UserData folder into it.";
+            return;
+        }
         if (!MessageWindow.Confirm(this, "Download application update", $"Download the Unravel {a.Version} installer ({a.Size / 1048576.0:0.0} MB)? After the download is verified you can choose to run it.")) return;
         _installApp.IsEnabled = false;
         _progress.Visibility = Visibility.Visible;

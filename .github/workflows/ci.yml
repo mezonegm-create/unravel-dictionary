@@ -40,6 +40,7 @@ jobs:
       - name: Download the Piper engine (for the phonemiser tests)
         run: |
           mkdir -p /tmp/piperdl && curl -fsSL --retry 5 -o /tmp/piperdl/p.tgz https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz
+          echo "a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992  /tmp/piperdl/p.tgz" | sha256sum -c -
           tar -xzf /tmp/piperdl/p.tgz -C /tmp/piperdl && echo "UNRAVEL_PIPER_DIR=/tmp/piperdl/piper" >> "$GITHUB_ENV"
       - name: Unit tests
         run: dotnet test tests/Unravel.Core.Tests -c Release --logger "console;verbosity=normal"

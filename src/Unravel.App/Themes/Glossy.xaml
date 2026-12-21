@@ -365,6 +365,21 @@
                 <Setter Property="Foreground" Value="{DynamicResource LinkHoverBrush}" />
                 <Setter Property="TextDecorations" Value="Underline" />
             </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource LinkHoverBrush}" />
+                <Setter Property="TextDecorations" Value="Underline" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- Speaker and section-arrow icons inside dictionary text (keyboard reachable) -->
+    <Style x:Key="IconLink" TargetType="Hyperlink">
+        <Setter Property="Foreground" Value="{DynamicResource HeadwordBrush}" />
+        <Setter Property="TextDecorations" Value="{x:Null}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Style.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="TextDecorations" Value="Underline" />
+            </Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="ListLink" TargetType="Hyperlink">

@@ -79,7 +79,7 @@ public sealed class SearchEngine
             // prefer the spelling that matches case exactly (Polish vs polish)
             var e = exact.FirstOrDefault(x => x.Headword == TextNormalizer.Clean(text)) ?? exact[0];
             var other = forms.Where(f => f.EntryId != e.Id).ToList();
-            if (other.Count > 0 && IsMinorComparedTo(e.Id, other[0].EntryId))
+            if (other.Count > 0 && MayRedirect(e, other[0]) && IsMinorComparedTo(e.Id, other[0].EntryId))
             {
                 var f0 = other[0];
                 return new SearchHit(f0.EntryId, f0.Headword, IsVariant(f0.Label) ? MatchKind.Variant : MatchKind.Inflection, f0.Label);
@@ -92,6 +92,28 @@ public sealed class SearchEngine
             return new SearchHit(f.EntryId, f.Headword, IsVariant(f.Label) ? MatchKind.Variant : MatchKind.Inflection, f.Label);
         }
         return null;
+    }
+
+    /// <summary>
+    /// Whether a headword that has its own entry may be sent to another entry it is a form of.
+    /// Never for single letters (b, c, m), never for a spelling "variant" that is really a different word
+    /// (it's / it, isn't / is, every day / everyday) — only case variants (He / he) — and never for a
+    /// "plural of" link when the headword itself is not a noun (its / it).
+    /// </summary>
+    private bool MayRedirect(HeadwordRef headword, FormRef target)
+    {
+        var key = TextNormalizer.Key(headword.Headword);
+        if (key.Length <= 1) return false;
+        if (IsVariant(target.Label)) return key == TextNormalizer.Key(target.Headword);
+        return IsPlausibleForm(headword.Id, target.Label);
+    }
+
+    /// <summary>False for a "plural of" link on an entry that has no noun part of speech (Wiktionary lists "its" as a plural of the noun "it").</summary>
+    private bool IsPlausibleForm(int entryId, string label)
+    {
+        if (!label.StartsWith("plural", StringComparison.OrdinalIgnoreCase)) return true;
+        var e = _db.GetEntry(entryId);
+        return e == null || e.Pos.Count == 0 || e.Pos.Any(p => p.PartOfSpeech.Contains("noun", StringComparison.OrdinalIgnoreCase) && !p.PartOfSpeech.Contains("pronoun", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Sense labels that mark a meaning as marginal for a learner.</summary>
@@ -125,8 +147,19 @@ public sealed class SearchEngine
         var key = TextNormalizer.Key(headword);
         // Only grammatical relations (saw: past tense of see). Case variants (love / Love) and
         // "alternative spelling of" links from a common word to a rare one (set / sett) are noise.
-        return _db.ResolveForm(key).Where(f => f.EntryId != entryId && TextNormalizer.Key(f.Headword) != key && !IsVariant(f.Label))
+        return _db.ResolveForm(key).Where(f => f.EntryId != entryId && TextNormalizer.Key(f.Headword) != key && !IsVariant(f.Label) && IsPlausibleForm(entryId, f.Label))
             .GroupBy(f => f.EntryId).Select(g => g.First()).Take(4).ToList();
+    }
+
+    /// <summary>
+    /// Other entries a typed form also belongs to, besides the one that was opened
+    /// ("leaves" opened "leave"; it is also the plural of "leaf").
+    /// </summary>
+    public List<FormRef> OtherBasesOf(string typedForm, int openedEntryId)
+    {
+        var key = TextNormalizer.Key(typedForm);
+        return _db.ResolveForm(key).Where(f => f.EntryId != openedEntryId && TextNormalizer.Key(f.Headword) != key && !IsVariant(f.Label))
+            .GroupBy(f => f.EntryId).Select(g => g.First()).Take(3).ToList();
     }
 
     private static bool IsVariant(string label) =>
@@ -197,7 +230,6 @@ public sealed class SearchEngine
         {
             var k = _keys[i];
             if (Math.Abs(k.Length - key.Length) > maxDist) continue;
-            if (k.Length > 0 && key.Length > 0 && k[0] != key[0] && maxDist < 2) continue;
             int d = Distance(key, k, maxDist);
             if (d <= maxDist) best.Add((d, _zipf[i], i));
         }

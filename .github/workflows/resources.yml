@@ -131,11 +131,17 @@ jobs:
           rm -f pkg/voices/en_US-ljspeech-high.*
           echo "470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903  pkg/voices/en_GB-cori-high.onnx" | sha256sum -c -
           curl -fL --retry 5 -o piper_linux.tar.gz "https://github.com/rhasspy/piper/releases/download/$PIPER_TAG/piper_linux_x86_64.tar.gz"
+          echo "a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992  piper_linux.tar.gz" | sha256sum -c -
           tar -xzf piper_linux.tar.gz -C linux
           v="$VOICE_US"; n=$(basename "$v")
           curl -fL --retry 5 -o "pkg/voices/$n.onnx" "$HF_BASE/$v.onnx"
           curl -fL --retry 5 -o "pkg/voices/$n.onnx.json" "$HF_BASE/$v.onnx.json"
           curl -fL --retry 5 -o "pkg/voices/$n.MODEL_CARD.txt" "$HF_BASE/$(dirname $v)/MODEL_CARD"
+          # Pinned: the files shipped in 1.0.1. A changed upstream file stops the build instead of slipping in.
+          printf '%s  %s\n' \
+            173115e17ff8efb7aa895a4957fb0bccf7c6d9048d82f8c5821902a68f959cc3 "pkg/voices/en_US-kathleen-medium.onnx" \
+            9cb87b28715abfe6d73a70df52283fe29849950ecce74d2c36556db91d93c124 "pkg/voices/en_US-kathleen-medium.onnx.json" \
+            | sha256sum -c -
           echo "== $n MODEL_CARD"; cat "pkg/voices/$n.MODEL_CARD.txt"
           # The American voice was trained by the current Piper with the diphthongs aɪ aʊ ɔɪ eɪ oʊ as single
           # phonemes. Its config is converted to text-phoneme mode (diphthongs -> private-use characters);

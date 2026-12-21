@@ -136,6 +136,42 @@ public partial class MainWindow : Window
         else await ShowWordOfTheDayAsync();
         SearchBox.Focus();
         App.Current.NotifyStartupComplete();
+        if (!App.Current.IsSelfTest && !App.Current.IsDemo) _ = RunAutomaticUpdateCheckAsync(TimeSpan.FromSeconds(20));
+    }
+
+    /// <summary>
+    /// "Check for updates automatically once a week" (Settings → Privacy &amp; updates, off by default).
+    /// Only reads the signed release information; nothing is downloaded. Returns a short result for the self-test.
+    /// </summary>
+    public async Task<string> RunAutomaticUpdateCheckAsync(TimeSpan delay, bool ignoreSchedule = false)
+    {
+        var s = AppServices.Settings;
+        if (!s.AutoCheckUpdates) return "off";
+        if (!ignoreSchedule && s.LastUpdateCheckUtc is { } last && DateTime.UtcNow - last < TimeSpan.FromDays(7)) return "not due";
+        try
+        {
+            if (delay > TimeSpan.Zero) await Task.Delay(delay);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            Version? db = Version.TryParse(AppServices.Dictionary?.Info.DbVersion, out var v) ? v : null;
+            var r = await new Unravel.Core.Updates.UpdateService().CheckAsync(AppServices.AppVersion, db, cts.Token);
+            s.LastUpdateCheckUtc = DateTime.UtcNow;
+            s.Save();
+            if (!r.AppUpdateAvailable && !r.DbUpdateAvailable) return "up to date";
+            var what = r.AppUpdateAvailable ? $"Unravel {r.Manifest!.App!.Version}" : $"dictionary {r.Manifest!.Database!.Version}";
+            SetStatus($"An update is available ({what}). Open Menu → Check for updates… to install it.");
+            if (s.LastAnnouncedUpdate != what)
+            {
+                _tray?.ShowHint($"An update is available: {what}. Open Unravel's menu and choose Check for updates.");
+                s.LastAnnouncedUpdate = what;
+                s.Save();
+            }
+            return "available: " + what;
+        }
+        catch (Exception ex)
+        {
+            AppServices.Log("Automatic update check failed: " + ex.Message);
+            return "failed: " + ex.GetType().Name;
+        }
     }
 
     private void SetupLookup()
@@ -175,24 +211,39 @@ public partial class MainWindow : Window
     {
         var s = AppServices.Settings;
         ThemeManager.Apply(s.Theme);
-        ZoomRoot.LayoutTransform = Math.Abs(s.InterfaceZoom - 1.0) < 0.001 ? Transform.Identity : new ScaleTransform(s.InterfaceZoom, s.InterfaceZoom);
-        if (Math.Abs(s.InterfaceZoom - _appliedZoom) > 0.001)
+        var zoom = EffectiveZoom();
+        ZoomRoot.LayoutTransform = Math.Abs(zoom - 1.0) < 0.001 ? Transform.Identity : new ScaleTransform(zoom, zoom);
+        if (Math.Abs(zoom - _appliedZoom) > 0.001)
         {
             // A larger interface needs a larger window: grow it (within the screen) so the reading area stays usable.
-            if (s.InterfaceZoom > _appliedZoom && WindowState == WindowState.Normal && !IsFullScreen && IsLoaded)
+            if (zoom > _appliedZoom && WindowState == WindowState.Normal && !IsFullScreen && IsLoaded)
             {
                 var wa = WindowHelper.WorkAreaAt(this, new Point(Left + Width / 2, Top + Height / 2));
-                double w = Math.Min(wa.Width, Math.Max(Width, 1000 * s.InterfaceZoom * 0.92));
-                double h = Math.Min(wa.Height, Math.Max(Height, 900 * s.InterfaceZoom * 0.92));
+                double w = Math.Min(wa.Width, Math.Max(Width, 1000 * zoom * 0.92));
+                double h = Math.Min(wa.Height, Math.Max(Height, 900 * zoom * 0.92));
                 Width = w;
                 Height = h;
                 Left = Math.Max(wa.Left, Math.Min(Left, wa.Right - w));
                 Top = Math.Max(wa.Top, Math.Min(Top, wa.Bottom - h));
             }
-            _appliedZoom = s.InterfaceZoom;
+            _appliedZoom = zoom;
+            if (zoom < s.InterfaceZoom - 0.001 && IsLoaded)
+                SetStatus($"Interface zoom limited to {zoom * 100:0}% so the definitions stay visible on this screen.");
         }
         _renderer = null;
         if (_current != null) _ = ShowStateAsync(_current, push: false, keepScroll: true);
+    }
+
+    /// <summary>
+    /// The interface zoom actually used: the chosen zoom, limited by the height of the screen the window is on
+    /// (about 520 logical pixels per 100%), so the toolbar and buttons never cover the definitions.
+    /// </summary>
+    public double EffectiveZoom()
+    {
+        var s = AppServices.Settings;
+        var wa = IsLoaded ? WindowHelper.WorkAreaAt(this, new Point(Left + Width / 2, Top + Height / 2)) : SystemParameters.WorkArea;
+        double max = Math.Floor(wa.Height / 520.0 * 20) / 20;
+        return Math.Clamp(Math.Min(s.InterfaceZoom, max), 0.75, 2.0);
     }
 
     /// <summary>
@@ -306,7 +357,9 @@ public partial class MainWindow : Window
         _current = state;
         _entry = entry;
         var accent = AppServices.Settings.ExampleAccent == "US" ? Accent.US : Accent.UK;
-        var also = state.ArrivedFrom == null && AppServices.Search != null ? AppServices.Search.AlsoFormOf(entry.Word, entry.Id) : null;
+        var also = AppServices.Search == null ? null
+            : state.ArrivedFrom == null ? AppServices.Search.AlsoFormOf(entry.Word, entry.Id)
+            : AppServices.Search.OtherBasesOf(state.ArrivedFrom, entry.Id);
         _rendered = Renderer.Render(entry, state.ArrivedFrom, state.ArrivedLabel, AppServices.User.GetNote(entry.Word), accent, state.Banner, also);
         ShowDocument(_rendered.Document, null, entry);
         BuildChips();
@@ -596,11 +649,13 @@ public partial class MainWindow : Window
     private async Task OpenSuggestionAsync(SearchHit h)
     {
         SuggestPopup.IsOpen = false;
+        var typed = SearchBox.Text.Trim();
         SearchBox.Text = h.Headword;
         SearchBox.CaretIndex = SearchBox.Text.Length;
         _suggestTimer.Stop();
         bool viaForm = h.Kind is MatchKind.Inflection or MatchKind.Variant;
-        await ShowStateAsync(new NavState(h.Id, viaForm ? h.Note.Split(' ').FirstOrDefault() : null, null));
+        if (viaForm && AppServices.Settings.RecordHistory) AppServices.User.AddSearch(typed);
+        await ShowStateAsync(new NavState(h.Id, viaForm ? typed : null, viaForm ? h.Note : null));
         SearchBox.Focus();
         SearchBox.SelectAll();
     }

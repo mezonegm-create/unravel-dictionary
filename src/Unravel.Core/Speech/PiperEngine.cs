@@ -69,9 +69,10 @@ public sealed class PiperEngine
     /// <summary>
     /// Version of the audio cache layout. Bump it whenever a voice or the synthesis settings change so
     /// audio made by an older version is never played again. Version 1 (Unravel 1.0.0) stored files in
-    /// <c>cache/uk</c> and <c>cache/us</c>, keyed only by accent, speed and text.
+    /// <c>cache/uk</c> and <c>cache/us</c>, keyed only by accent, speed and text. Version 3 (1.0.2) drops clips made
+    /// before the length check, because some of them were babble instead of the word.
     /// </summary>
-    public const int CacheVersion = 2;
+    public const int CacheVersion = 3;
     private readonly string _versionedCacheDir;
 
     public VoiceInfo UkVoice { get; }
@@ -137,6 +138,7 @@ public sealed class PiperEngine
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            LastWarning = null;
             var input = text;
             if (voice.PhonemizerVoice != null)
             {
@@ -146,36 +148,29 @@ public sealed class PiperEngine
                 input = phonemizer.Phonemize(text, voice.PhonemizerVoice, voice.PhonemeReplacements);
                 if (input.Length == 0) throw new InvalidOperationException("Nothing to pronounce.");
             }
-            var psi = new ProcessStartInfo
+            // Neural voices are random: now and then a short word comes out as seconds of babble (seen with the
+            // British voice for "and", "bed", "good"...). Make up to MaxBatches x CandidatesPerBatch takes in one
+            // engine run per batch and keep the first whose speech length is plausible for the text.
+            if (voice.PhonemizerVoice == null && text.Length > 0 && char.IsLetterOrDigit(text[^1])) input += ".";
+            string? chosen = null, best = null;
+            var all = new List<string>();
+            double bestLen = double.MaxValue;
+            for (int batch = 0; batch < MaxBatches && chosen == null; batch++)
             {
-                FileName = _piperExe,
-                WorkingDirectory = Path.GetDirectoryName(_piperExe)!,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                StandardInputEncoding = new UTF8Encoding(false),
-            };
-            psi.ArgumentList.Add("--model");
-            psi.ArgumentList.Add(voice.ModelPath);
-            psi.ArgumentList.Add("--output_file");
-            psi.ArgumentList.Add(tmp);
-            psi.ArgumentList.Add("--length_scale");
-            psi.ArgumentList.Add((1.0 / speed).ToString("0.00", CultureInfo.InvariantCulture));
-            psi.ArgumentList.Add("--sentence_silence");
-            psi.ArgumentList.Add("0.1");
-            using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start the speech engine.");
-            var errTask = p.StandardError.ReadToEndAsync(ct);
-            var outTask = p.StandardOutput.ReadToEndAsync(ct);
-            await p.StandardInput.WriteLineAsync(input.AsMemory(), ct).ConfigureAwait(false);
-            p.StandardInput.Close();
-            using (ct.Register(() => { try { if (!p.HasExited) p.Kill(true); } catch { } }))
-                await p.WaitForExitAsync(ct).ConfigureAwait(false);
-            await Task.WhenAll(errTask, outTask).ConfigureAwait(false);
-            if (p.ExitCode != 0 || !File.Exists(tmp) || new FileInfo(tmp).Length <= 44)
-                throw new InvalidOperationException("The speech engine failed: " + errTask.Result.Trim().Split('\n').LastOrDefault());
-            var wav = WavFile.Read(tmp);
+                var outs = Enumerable.Range(0, CandidatesPerBatch).Select(i => $"{tmp}.{batch}{i}.wav").ToList();
+                all.AddRange(outs);
+                await RunPiperAsync(voice, input, outs, speed, ct).ConfigureAwait(false);
+                foreach (var o in outs)
+                {
+                    if (!File.Exists(o) || new FileInfo(o).Length <= 44) continue;
+                    var len = SpeechSeconds(WavFile.Read(o));
+                    if (len <= MaxPlausibleSpeech(text, speed)) { chosen = o; break; }
+                    if (len < bestLen) { bestLen = len; best = o; }
+                }
+            }
+            bool verified = chosen != null;
+            chosen ??= best ?? throw new InvalidOperationException("The speech engine produced no audio.");
+            var wav = WavFile.Read(chosen);
             if (wav.SampleRate != voice.SampleRate)
                 throw new InvalidOperationException($"The speech engine wrote {wav.SampleRate} Hz audio but the voice is {voice.SampleRate} Hz.");
             // The American voice starts sounding at the very first sample; audio devices need a moment to
@@ -185,7 +180,19 @@ public sealed class PiperEngine
             {
                 var (start, _) = wav.SpeechSpan();
                 if (start < wav.SampleRate * wav.Channels / 100)
-                    wav.WithSilencePadding(0.06, 0).Write(tmp);
+                    wav = wav.WithSilencePadding(0.06, 0);
+            }
+            wav.Write(tmp);
+            foreach (var o in all) try { File.Delete(o); } catch { }
+            if (!verified)
+            {
+                // Never cache a take that failed the check: keep it outside the cache so the next request tries again.
+                var unchecked_ = Path.Combine(_cacheDir, "unchecked", Path.GetFileName(path));
+                Directory.CreateDirectory(Path.GetDirectoryName(unchecked_)!);
+                if (File.Exists(unchecked_)) File.Delete(unchecked_);
+                File.Move(tmp, unchecked_);
+                LastWarning = $"The {accent} voice could not produce a clean recording of \"{(text.Length > 40 ? text[..40] + "…" : text)}\".";
+                return unchecked_;
             }
             if (File.Exists(path)) File.Delete(path);
             File.Move(tmp, path);
@@ -196,6 +203,61 @@ public sealed class PiperEngine
             _gate.Release();
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
         }
+    }
+
+    public const int CandidatesPerBatch = 3;
+    public const int MaxBatches = 3;
+
+    /// <summary>Set when the last request could not pass the length check (the audio was still played, but not cached).</summary>
+    public string? LastWarning { get; private set; }
+
+    /// <summary>
+    /// Longest plausible speech for a text at the given speed: 0.55 s plus 0.11 s per letter or digit.
+    /// Real words measured with both voices stay well inside it (e.g. "love" 0.6 s, "pronunciation" 1.0 s);
+    /// babble runs to several seconds.
+    /// </summary>
+    public static double MaxPlausibleSpeech(string text, double speed = 1.0) =>
+        (0.55 + 0.11 * text.Count(char.IsLetterOrDigit)) / Math.Clamp(speed, 0.4, 2.0);
+
+    /// <summary>Seconds between the first and last sound louder than 40 dB below the peak.</summary>
+    public static double SpeechSeconds(WavFile w)
+    {
+        var (a, b) = w.SpeechSpan();
+        return w.SampleRate > 0 ? (b - a) / (double)(w.SampleRate * w.Channels) : 0;
+    }
+
+    private async Task RunPiperAsync(VoiceInfo voice, string input, IReadOnlyList<string> outputs, double speed, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = _piperExe,
+            WorkingDirectory = Path.GetDirectoryName(_piperExe)!,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardInputEncoding = new UTF8Encoding(false),
+        };
+        psi.ArgumentList.Add("--model");
+        psi.ArgumentList.Add(voice.ModelPath);
+        psi.ArgumentList.Add("--json-input");
+        psi.ArgumentList.Add("--length_scale");
+        psi.ArgumentList.Add((1.0 / speed).ToString("0.00", CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--sentence_silence");
+        psi.ArgumentList.Add("0.1");
+        using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start the speech engine.");
+        var errTask = p.StandardError.ReadToEndAsync(ct);
+        var outTask = p.StandardOutput.ReadToEndAsync(ct);
+        var opts = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        foreach (var o in outputs)
+            await p.StandardInput.WriteLineAsync(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["text"] = input, ["output_file"] = o }, opts).AsMemory(), ct).ConfigureAwait(false);
+        p.StandardInput.Close();
+        using (ct.Register(() => { try { if (!p.HasExited) p.Kill(true); } catch { } }))
+            await p.WaitForExitAsync(ct).ConfigureAwait(false);
+        await Task.WhenAll(errTask, outTask).ConfigureAwait(false);
+        if (p.ExitCode != 0 || !outputs.Any(o => File.Exists(o) && new FileInfo(o).Length > 44))
+            throw new InvalidOperationException("The speech engine failed: " + errTask.Result.Trim().Split('\n').LastOrDefault());
     }
 
     /// <summary>Duration of a PCM WAV file in seconds (0 if unreadable).</summary>

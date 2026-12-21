@@ -127,7 +127,7 @@ namespace Unravel.Core.Learning
                     return new QuizQuestion
                     {
                         Kind = kind, Headword = e.Word, Answer = e.Word,
-                        Prompt = $"Which word means: “{def}”?",
+                        Prompt = $"Which word means: “{Blank(def, e.Word, out _)}”?",
                         Options = Shuffle(Distractors(e.Word, 3).Append(e.Word)),
                     };
                 case QuizKind.Synonym:
@@ -172,7 +172,7 @@ namespace Unravel.Core.Learning
                     return new QuizQuestion
                     {
                         Kind = kind, Headword = e.Word, Answer = e.Word, SpeakText = e.Word,
-                        Prompt = def != null ? $"Listen and type the word.\nHint: {def}" : "Listen and type the word.",
+                        Prompt = def != null ? $"Listen and type the word.\nHint: {Blank(def, e.Word, out _)}" : "Listen and type the word.",
                     };
             }
             return null;

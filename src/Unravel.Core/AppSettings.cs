@@ -46,6 +46,8 @@ public sealed class AppSettings
     // Updates and privacy
     public bool AutoCheckUpdates { get; set; }
     public DateTime? LastUpdateCheckUtc { get; set; }
+    /// <summary>Version last announced by the automatic check, so the same notice is not repeated every start.</summary>
+    public string? LastAnnouncedUpdate { get; set; }
     public bool RecordHistory { get; set; } = true;
 
     [JsonIgnore] public string? FilePath { get; private set; }
@@ -96,8 +98,14 @@ public sealed class AppPaths
         DataDirectory = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Unravel");
         // Portable mode: a file named "portable.txt" next to the program keeps all data beside it.
         if (dataDirectory == null && File.Exists(Path.Combine(appDirectory, "portable.txt")))
+        {
             DataDirectory = Path.Combine(appDirectory, "UserData");
+            IsPortable = true;
+        }
     }
+
+    /// <summary>True for the portable edition (portable.txt next to Unravel.exe).</summary>
+    public bool IsPortable { get; }
 
     public string SettingsFile => Path.Combine(DataDirectory, "settings.json");
     public string UserDatabase => Path.Combine(DataDirectory, "userdata.db");

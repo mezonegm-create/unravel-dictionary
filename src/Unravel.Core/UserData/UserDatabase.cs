@@ -236,19 +236,30 @@ public sealed class UserDatabase : IDisposable
         var sb = new StringBuilder();
         sb.AppendLine("list,headword,note");
         var notes = Notes().ToDictionary(n => n.Headword, n => n.Text);
-        foreach (var f in Favorites()) sb.AppendLine(Csv("Favorites", f, notes.GetValueOrDefault(f)));
+        var written = new HashSet<string>();
+        // Each note is written once, on the first row of its word, so importing gives the same notes back.
+        string? NoteOnce(string h) => notes.TryGetValue(h, out var t) && written.Add(h) ? t : null;
+        foreach (var f in Favorites()) sb.AppendLine(Csv("Favorites", f, NoteOnce(f)));
         foreach (var l in Lists())
-            foreach (var h in ListItems(l.Id)) sb.AppendLine(Csv(l.Name, h, notes.GetValueOrDefault(h)));
-        foreach (var n in notes.Where(n => !Favorites().Contains(n.Key)))
+            foreach (var h in ListItems(l.Id)) sb.AppendLine(Csv(l.Name, h, NoteOnce(h)));
+        foreach (var n in notes.Where(n => !written.Contains(n.Key)))
             sb.AppendLine(Csv("", n.Key, n.Value));
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
     }
 
+    // A cell that starts with one of these is run as a formula by Excel and other spreadsheets;
+    // such cells get a leading apostrophe (shown as plain text) that ImportCsv removes again.
+    private static readonly char[] FormulaStarts = { '=', '+', '-', '@', '\t', '\r' };
+
     private static string Csv(params string?[] cells) => string.Join(",", cells.Select(c =>
     {
         c ??= "";
+        if (c.Length > 0 && (FormulaStarts.Contains(c[0]) || c[0] == '\'')) c = "'" + c;
         return c.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0 ? "\"" + c.Replace("\"", "\"\"") + "\"" : c;
     }));
+
+    private static string Uncell(string c) =>
+        c.Length >= 2 && c[0] == '\'' && (FormulaStarts.Contains(c[1]) || c[1] == '\'') ? c[1..] : c;
 
     public static List<string[]> ParseCsv(string text)
     {
@@ -289,6 +300,7 @@ public sealed class UserDatabase : IDisposable
         foreach (var r in rows)
         {
             if (r.Length >= 2 && r[0] == "list" && r[1] == "headword") continue;
+            for (int i = 0; i < r.Length; i++) r[i] = Uncell(r[i]);
             string list = r.Length >= 2 ? r[0].Trim() : "Imported";
             string word = (r.Length >= 2 ? r[1] : r[0]).Trim();
             if (word.Length == 0 || word.Length > 100) continue;
@@ -308,6 +320,9 @@ public sealed class UserDatabase : IDisposable
         using var dst = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = destinationPath, Pooling = false }.ToString());
         dst.Open();
         src.BackupDatabase(dst);
+        // The copy inherits WAL mode; switch it to a single self-contained file so no -wal/-shm files are left
+        // next to the backup and it can be copied or emailed on its own.
+        using (var cmd = dst.CreateCommand()) { cmd.CommandText = "PRAGMA journal_mode=DELETE"; cmd.ExecuteScalar(); }
     }
 
     /// <summary>Replaces all personal data with the contents of a backup file (validated first).</summary>

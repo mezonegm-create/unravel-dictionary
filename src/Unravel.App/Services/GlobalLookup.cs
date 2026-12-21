@@ -27,7 +27,10 @@ public sealed class GlobalLookup : IDisposable
     private readonly Dispatcher _dispatcher;
     private bool _hotkeyRegistered;
     private bool _clipboardListening;
-    private bool _ignoreNextClipboard;
+    // Clearing, copying and restoring the clipboard each raise an update; ignore all of them for a short while
+    // (a single flag only skipped the first one, so the restored text could open a second lookup).
+    private DateTime _ignoreClipboardUntil = DateTime.MinValue;
+    private void IgnoreClipboardBriefly() => _ignoreClipboardUntil = DateTime.UtcNow.AddMilliseconds(1500);
     private DispatcherTimer? _hoverTimer;
     private Native.POINT _hoverPos;
     private DateTime _hoverSince;
@@ -110,7 +113,7 @@ public sealed class GlobalLookup : IDisposable
         }
         else if (msg == Native.WM_CLIPBOARDUPDATE)
         {
-            if (_ignoreNextClipboard) { _ignoreNextClipboard = false; return IntPtr.Zero; }
+            if (DateTime.UtcNow < _ignoreClipboardUntil) return IntPtr.Zero;
             if (IsOwnForeground()) return IntPtr.Zero;
             _dispatcher.BeginInvoke(() =>
             {
@@ -182,7 +185,7 @@ public sealed class GlobalLookup : IDisposable
         string? result = null;
         try
         {
-            _ignoreNextClipboard = true;
+            IgnoreClipboardBriefly();
             System.Windows.Clipboard.Clear();
             Native.SendKeyChord(Native.VK_CONTROL, Native.VK_C);
             for (int i = 0; i < 12 && result == null; i++)
@@ -196,7 +199,7 @@ public sealed class GlobalLookup : IDisposable
         {
             try
             {
-                _ignoreNextClipboard = true;
+                IgnoreClipboardBriefly();
                 if (saved != null) System.Windows.Clipboard.SetDataObject(saved, true);
                 else System.Windows.Clipboard.Clear();
             }
@@ -216,7 +219,16 @@ public sealed class GlobalLookup : IDisposable
             try
             {
                 var d = src.GetData(f, false);
-                if (d is string or System.IO.MemoryStream or string[] or System.Windows.Media.Imaging.BitmapSource)
+                if (d is System.IO.Stream st and not System.IO.MemoryStream)
+                {
+                    // Other streams are only readable now; keep a copy so the format survives the restore.
+                    var ms = new System.IO.MemoryStream();
+                    st.CopyTo(ms);
+                    ms.Position = 0;
+                    d = ms;
+                }
+                if (d is string or System.IO.MemoryStream or string[] or byte[] or System.Windows.Media.Imaging.BitmapSource
+                    or System.Collections.Specialized.StringCollection)
                 {
                     copy.SetData(f, d);
                     any = true;

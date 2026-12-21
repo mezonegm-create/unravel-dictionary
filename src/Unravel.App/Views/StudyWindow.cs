@@ -76,8 +76,12 @@ public sealed class StudyWindow : GlossyWindow
         }
     }
 
+    /// <summary>Note shown above flashcards or quiz questions when common words were added to the chosen ones.</summary>
+    private string? _poolNote;
+
     private List<string> Pool(ComboBox cb, int minimum = 8)
     {
+        _poolNote = null;
         var u = AppServices.User;
         var key = (cb.SelectedItem as ComboBoxItem)?.Tag as string ?? "fav";
         List<string> words = key switch
@@ -89,12 +93,18 @@ public sealed class StudyWindow : GlossyWindow
         };
         if (words.Count < minimum && AppServices.Dictionary != null)
         {
+            int own = words.Count;
             var rng = new Random();
             for (int i = 0; i < 60 && words.Count < Math.Max(minimum, 20); i++)
             {
                 var r = AppServices.Dictionary.Random(rng, 3.6, 5.6);
                 if (r != null && !words.Contains(r.Headword)) words.Add(r.Headword);
             }
+            int added = words.Count - own;
+            if (added > 0)
+                _poolNote = own == 0
+                    ? $"Your chosen words are empty, so {added} common words were used instead."
+                    : $"Only {own} of your words were available, so {added} common words were added.";
         }
         return words;
     }
@@ -202,7 +212,8 @@ public sealed class StudyWindow : GlossyWindow
 
     public void StartCards()
     {
-        _cardQueue = AppServices.User.DueWords(Pool(_cardSource), DateTime.UtcNow, 20);
+        // Flashcards keep a review history per word, so common words are only used when the chosen words are empty.
+        _cardQueue = AppServices.User.DueWords(Pool(_cardSource, minimum: 1), DateTime.UtcNow, 20);
         NextCard();
     }
 
@@ -218,6 +229,7 @@ public sealed class StudyWindow : GlossyWindow
         var word = _cardQueue[0];
         var hit = AppServices.Search?.Resolve(word);
         var entry = hit == null ? null : AppServices.Dictionary?.GetEntry(hit.Id);
+        if (_poolNote != null) _cardArea.Children.Add(Ui.Text(_poolNote, 14));
         _cardArea.Children.Add(Ui.Text($"{_cardQueue.Count} card(s) left", 14));
         var front = new TextBlock { Text = word, FontSize = 44, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 20, 0, 10), FontFamily = (FontFamily)FindResource("ReadingFont"), TextWrapping = TextWrapping.Wrap };
         front.SetResourceReference(TextBlock.ForegroundProperty, "HeadwordBrush");
@@ -327,6 +339,7 @@ public sealed class StudyWindow : GlossyWindow
             return;
         }
         var q = _quiz[_quizIndex];
+        if (_poolNote != null && _quizIndex == 0) _quizArea.Children.Add(Ui.Text(_poolNote, 14));
         _quizArea.Children.Add(Ui.Text($"Question {_quizIndex + 1} of {_quiz.Count}   ·   Score {_quizScore}", 14));
         _quizArea.Children.Add(new TextBlock { Text = q.Prompt, FontSize = 22, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8), FontFamily = (FontFamily)FindResource("ReadingFont") });
         if (q.SpeakText != null)

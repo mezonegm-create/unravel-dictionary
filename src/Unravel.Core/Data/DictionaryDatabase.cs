@@ -228,8 +228,38 @@ public sealed class DictionaryDatabase : IDisposable
         return set;
     }
 
-    /// <summary>Random common headword (single word, reasonably frequent).</summary>
+    private static readonly HashSet<string> OffensiveTags = new(StringComparer.OrdinalIgnoreCase)
+        { "vulgar", "offensive", "derogatory", "slur", "ethnic slur", "pejorative", "ethnic" };
+
+    /// <summary>
+    /// True when a word should not be offered unasked (Word of the Day, Random word, quiz options):
+    /// its first sense, or at least half of its senses, are tagged vulgar, offensive, derogatory or a slur.
+    /// Looking such a word up still works normally.
+    /// </summary>
+    public static bool IsUnsuitableForSuggestions(EntryData e)
+    {
+        var senses = e.AllSenses().ToList();
+        if (senses.Count == 0) return false;
+        static bool Flag(Sense s) => (s.Tags ?? new()).Concat(s.Topics ?? new()).Any(OffensiveTags.Contains);
+        return Flag(senses[0]) || senses.Count(Flag) * 2 >= senses.Count;
+    }
+
+    /// <summary>Random common headword (single word, reasonably frequent), never a vulgar or offensive one.</summary>
     public HeadwordRef? Random(Random rng, double minZipf = 3.0, double maxZipf = 7.5)
+    {
+        HeadwordRef? last = null;
+        for (int tries = 0; tries < 40; tries++)
+        {
+            var r = RandomAny(rng, minZipf, maxZipf);
+            if (r == null) return null;
+            last = r;
+            var e = GetEntry(r.Id);
+            if (e == null || !IsUnsuitableForSuggestions(e)) return r;
+        }
+        return last;
+    }
+
+    private HeadwordRef? RandomAny(Random rng, double minZipf, double maxZipf)
     {
         using var c = Open();
         using var cmd = c.CreateCommand();

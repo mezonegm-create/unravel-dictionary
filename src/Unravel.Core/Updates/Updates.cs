@@ -265,31 +265,46 @@ public static class DatabaseInstaller
             File.Delete(staged);
             throw new InvalidDataException("The new dictionary was rejected: " + msg);
         }
-        Data.DictionaryDatabase.ReleaseFileHandles();
-        if (File.Exists(target))
+        // A search that is still running can hold the old file open for a moment, so try a few times.
+        // If it still cannot be replaced, remove the staged copy so no stray ".new" file is left behind.
+        for (int attempt = 1; ; attempt++)
         {
-            File.Replace(staged, target, backup, ignoreMetadataErrors: true);
+            Data.DictionaryDatabase.ReleaseFileHandles();
+            try
+            {
+                if (File.Exists(target)) File.Replace(staged, target, backup, ignoreMetadataErrors: true);
+                else File.Move(staged, target);
+                break;
+            }
+            catch (IOException) when (attempt < 10)
+            {
+                Thread.Sleep(300);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                try { if (File.Exists(staged)) File.Delete(staged); } catch { }
+                throw new IOException("The dictionary is in use and could not be replaced. Close other Unravel windows and try again. Nothing was changed.", ex);
+            }
         }
-        else File.Move(staged, target);
 
         var (ok2, msg2, _, _) = Validate(target);
         if (!ok2)
         {
-            Rollback(targetDirectory);
+            if (!Rollback(targetDirectory)) { try { File.Delete(target); } catch { } }
             throw new InvalidDataException("The installed dictionary failed verification and the previous version was restored: " + msg2);
         }
         return target;
     }
 
-    /// <summary>Restores the previous database (.bak). Returns false when no backup exists.</summary>
+    /// <summary>Restores the previous database (.bak) and uses up that backup, so undoing again goes back
+    /// to the dictionary that came with the app. Returns false when no backup exists.</summary>
     public static bool Rollback(string targetDirectory)
     {
         var target = Path.Combine(targetDirectory, DbFileName);
         var backup = Path.Combine(targetDirectory, DbFileName + ".bak");
         if (!File.Exists(backup)) return false;
         Data.DictionaryDatabase.ReleaseFileHandles();
-        if (File.Exists(target)) File.Delete(target);
-        File.Copy(backup, target);
+        File.Move(backup, target, overwrite: true);
         return true;
     }
 }
