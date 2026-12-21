@@ -46,6 +46,18 @@ public sealed class DemoTour
     /// <summary>Large caption beside the window, so the video explains each step.</summary>
     private void Caption(string text)
     {
+        // Clean recording for the explainer video: no caption window, no status text; the step and its
+        // start time are logged instead so the video's own titles can be timed to the real footage.
+        if (Environment.GetEnvironmentVariable("UNRAVEL_DEMO_CLEAN") == "1")
+        {
+            try
+            {
+                File.AppendAllText(Path.Combine(AppServices.Paths.DataDirectory, "demo-marks.txt"),
+                    $"{DateTime.UtcNow:O}\t{text}\n");
+            }
+            catch { }
+            return;
+        }
         _w.SetStatus(text);
         if (_caption == null)
         {
