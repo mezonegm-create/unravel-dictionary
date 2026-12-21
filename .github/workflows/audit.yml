@@ -74,7 +74,7 @@ jobs:
       - name: Self-test of the published 1.0.1 exe (network blocked)
         shell: pwsh
         run: |
-          $exe = "$env:APP/Unravel.exe"; $piper = "$env:APP/speech/piper/piper.exe"
+          $exe = (Resolve-Path "$env:APP/Unravel.exe").Path; $piper = (Resolve-Path "$env:APP/speech/piper/piper.exe").Path; "exe=$exe"
           New-NetFirewallRule -DisplayName "audit off" -Direction Outbound -Program $exe -Action Block | Out-Null
           New-NetFirewallRule -DisplayName "audit off piper" -Direction Outbound -Program $piper -Action Block | Out-Null
           $p = Start-Process $exe -ArgumentList "--selftest", "$PWD/evidence/offline", "--data-dir", "$PWD/evidence/offline-data" -PassThru -Wait
