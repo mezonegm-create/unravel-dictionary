@@ -3,7 +3,8 @@ name: Audit (deep check, branch only)
 # Runs the published 1.0.1 portable build and extra probes. Changes nothing in main or in any release;
 # the evidence is uploaded to the private staging draft as audit-evidence-2026-12-21.zip.
 on:
-  workflow_dispatch:
+  push:
+    branches: ["audit/deep-check-2026-12-21"]
 
 permissions:
   contents: write
