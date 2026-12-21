@@ -90,3 +90,34 @@ jobs:
         run: |
           Compress-Archive -Path evidence/* -DestinationPath audit-evidence-2026-12-21.zip -Force
           gh release upload staging -R $env:GITHUB_REPOSITORY --clobber audit-evidence-2026-12-21.zip
+
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Published 1.0.1 voices and the Linux build of the same Piper release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download v1.0.1 -R "$GITHUB_REPOSITORY" -p "Unravel-Voices-1.0.1.zip" -D pub
+          unzip -q pub/Unravel-Voices-1.0.1.zip -d pub/v
+          curl -fL --retry 5 -o piper.tgz https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz
+          tar -xzf piper.tgz
+          pip install faster-whisper==1.1.1 "av<14"
+      - name: Scan 800 common words with both shipped voices
+        run: |
+          mkdir -p ev
+          python tools/voice_eval/audit_scan.py "$PWD/piper" pub/v/voices/en_GB-cori-high.onnx tools/voice_eval/audit_words.txt ev/uk text | tee ev/uk.txt | tail -3
+          python tools/voice_eval/audit_scan.py "$PWD/piper" pub/v/voices/en_US-kathleen-medium.onnx tools/voice_eval/audit_words.txt ev/us phon | tee ev/us.txt | tail -3
+      - name: Upload
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd ev && zip -q -r ../audit-voices-2026-12-21.zip . && cd ..
+          gh release upload staging -R "$GITHUB_REPOSITORY" --clobber audit-voices-2026-12-21.zip
