@@ -4,8 +4,8 @@ Requirements: Windows 10 version 1809 or later, or Windows 11, 64-bit (x64). Abo
 
 ## Installer (recommended)
 
-1. Download `Unravel-Setup-1.0.0.exe` from the [latest release](https://github.com/mezonegm-create/unravel-dictionary/releases/latest).
-2. (Optional) Check it: in PowerShell run `Get-FileHash .\Unravel-Setup-1.0.0.exe -Algorithm SHA256` and compare with the line in `SHA256SUMS.txt`.
+1. Download `Unravel-Setup-1.0.2.exe` from the [latest release](https://github.com/mezonegm-create/unravel-dictionary/releases/latest).
+2. (Optional) Check it: in PowerShell run `Get-FileHash .\Unravel-Setup-1.0.2.exe -Algorithm SHA256` and compare with the line in `SHA256SUMS.txt`.
 3. Run it. Windows may say **"Windows protected your PC"** because Unravel is not code-signed. Click **More info**, then **Run anyway**.
 4. Follow the steps. You can add a desktop shortcut and choose to start Unravel in the notification area when you sign in (so the floating-lookup shortcut is always ready).
 
@@ -17,7 +17,7 @@ By default Unravel installs for your user only in `%LOCALAPPDATA%\Programs\Unrav
 
 ## Portable version
 
-1. Download `Unravel-Portable-1.0.0.zip`.
+1. Download `Unravel-Portable-1.0.2.zip`.
 2. Right-click → *Extract All…* to any folder (a USB stick works).
 3. Run `Unravel.exe`.
 

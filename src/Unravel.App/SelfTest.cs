@@ -235,6 +235,18 @@ public sealed class SelfTest
             Expect("Search", $"'{form}' opens '{head}'", got.Equals(head, StringComparison.OrdinalIgnoreCase), "opened " + got);
             if (form == "went") Shot("11-inflection-went-to-go");
         }
+        // 1.0.2: plural nouns were labelled "third-person singular"; some common words opened another entry.
+        await _w.SubmitSearchAsync("dogs");
+        await Wait(150);
+        Expect("Search", "'dogs' is shown as the plural of 'dog'", DocText().Contains("plural and third-person singular of dog"), "opened " + _w.CurrentEntry?.Word);
+        await _w.SubmitSearchAsync("leaves");
+        await Wait(150);
+        Expect("Search", "'leaves' mentions both 'leave' and 'leaf'", DocText().Contains("leaf") && DocText().Contains("leave"), "opened " + _w.CurrentEntry?.Word);
+        foreach (var own in new[] { "its", "it's", "isn't", "every day", "any way", "b", "s" })
+        {
+            var r = AppServices.Search!.Resolve(own);
+            Expect("Search", $"'{own}' opens its own entry", r != null && r.Headword.Equals(own, StringComparison.OrdinalIgnoreCase), "opened " + (r?.Headword ?? "(none)"));
+        }
         var b = AppServices.Search!.Search("better");
         Expect("Search", "'better' also offers 'good' (comparative)", b.Hits.Any(h => h.Headword == "good"), string.Join(", ", b.Hits.Take(6).Select(h => h.Headword)));
         var org = AppServices.Search.Resolve("organisation");
@@ -409,6 +421,25 @@ public sealed class SelfTest
             $"{AppServices.Speech.UkVoice.Id}: eSpeak voice '{AppServices.Speech.UkVoice.EspeakVoice}'");
         var samples = Path.Combine(_dir, "audio-samples");
         Directory.CreateDirectory(samples);
+        // 1.0.2: neural voices sometimes say seconds of babble for a short word; the engine now checks the
+        // length of each take and tries again. These words failed most often with the British voice in 1.0.1.
+        var guard = new List<string>();
+        var babble = new List<string>();
+        foreach (var gw in new[] { "and", "bed", "good", "day", "friend", "dead", "red", "end", "baby", "of", "could", "today", "road", "send" })
+        {
+            foreach (var acc in new[] { Accent.UK, Accent.US })
+            {
+                var r = await a.PrepareAsync(gw, acc, 1.0);
+                double sec = SpeechSeconds(r.File);
+                bool clean = sec > 0.1 && sec <= PiperEngine.MaxPlausibleSpeech(gw) && AppServices.Speech.LastWarning == null;
+                guard.Add($"{acc} {gw} {sec:F2} s{(clean ? "" : " REJECTED")}");
+                if (!clean) babble.Add($"{acc} {gw} ({sec:F2} s)");
+                File.Copy(r.File, Path.Combine(samples, $"{acc}-guard-{gw}.wav"), true);
+            }
+        }
+        File.WriteAllLines(Path.Combine(samples, "guard-words.txt"), guard);
+        Expect("Audio", "Short common words are spoken at a plausible length in both voices (no babble)", babble.Count == 0,
+            babble.Count == 0 ? $"{guard.Count} clips checked" : string.Join("; ", babble));
         var lengths = new List<string>();
         bool shortOk = true;
         foreach (var w in new[] { "love", "beautiful", "water", "better", "comfortable", "schedule", "pronunciation",
@@ -704,6 +735,14 @@ public sealed class SelfTest
         var text = string.Join(" ", FindAll<TextBlock>(w).Select(t => t.Text));
         _metrics["update_check_result"] = Short(string.Join(" | ", FindAll<TextBlock>(w).Select(t => t.Text).Where(t => t.Length > 0).Skip(1).Take(3)));
         Expect("Updates", "Update window shows current versions", text.Contains("Current application version: " + AppServices.AppVersionText) && text.Contains("Current dictionary database"));
+        var s = AppServices.Settings;
+        var auto = s.AutoCheckUpdates;
+        s.AutoCheckUpdates = false;
+        var off = await _w.RunAutomaticUpdateCheckAsync(TimeSpan.Zero, ignoreSchedule: true);
+        s.AutoCheckUpdates = true;
+        var on = await _w.RunAutomaticUpdateCheckAsync(TimeSpan.Zero, ignoreSchedule: true);
+        s.AutoCheckUpdates = auto;
+        Expect("Updates", "Weekly automatic check runs only when switched on", off == "off" && on != "off" && on != "not due", $"off: {off}; on: {Short(on)}");
         Expect("Updates", "Update check finishes with a clear message (online or offline)", text.Contains("up to date") || text.Contains("available") || text.Contains("Could not reach") || text.Contains("No published release") || text.Contains("did not answer"), _metrics["update_check_result"].ToString()!);
         w.Close();
     }

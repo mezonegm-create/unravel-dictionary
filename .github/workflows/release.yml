@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Application version (e.g. 1.0.1)"
+        description: "Application version (e.g. 1.0.2)"
         required: true
-        default: "1.0.1"
+        default: "1.0.2"
       db_version:
         description: "Dictionary database version"
         required: true
@@ -19,7 +19,7 @@ on:
         default: false
       notes:
         description: "Release notes file in the repository"
-        default: "docs/RELEASE_NOTES_1.0.1.md"
+        default: "docs/RELEASE_NOTES_1.0.2.md"
 
 permissions:
   contents: write

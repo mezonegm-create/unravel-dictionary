@@ -26,7 +26,10 @@ permissions:
 env:
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-  VERSION: "1.0.1"
+  PYTHONUTF8: "1"
+  VERSION: "1.0.2"
+  DB_PATCH_FROM: "2026.12.1"
+  DB_PATCH_TO: "2026.12.2"
 
 jobs:
   core-tests:
@@ -79,8 +82,17 @@ jobs:
         run: |
           gh release download staging -R $env:GITHUB_REPOSITORY -p dictionary-db.zip -p unravel-voices.zip -p espeak-ng-source.zip -D res
           Expand-Archive res/dictionary-db.zip -DestinationPath res/db
-          New-Item -ItemType Directory -Force out/Unravel/data, out/Unravel/speech | Out-Null
-          Copy-Item res/db/unravel-dictionary.db out/Unravel/data/
+          New-Item -ItemType Directory -Force out/Unravel/data, out/Unravel/speech, evidence | Out-Null
+          # 1.0.2: the dictionary is 2026.12.1 with the data fixes applied by tools/dbbuild/patch_db.py
+          # (plural labels, British/American IPA, thesaurus lines out of the examples). Same sources, same entries.
+          $src = (python tools/release/db_version.py res/db/unravel-dictionary.db).Trim()
+          "Source dictionary: $src  sha256 $((Get-FileHash res/db/unravel-dictionary.db -Algorithm SHA256).Hash.ToLower())" | Tee-Object evidence/db-source.txt
+          if ($src -eq $env:DB_PATCH_FROM) {
+            python tools/dbbuild/patch_db.py res/db/unravel-dictionary.db out/Unravel/data/unravel-dictionary.db --db-version $env:DB_PATCH_TO --report evidence/db-patch-report.txt
+            if ($LASTEXITCODE -ne 0) { throw "dictionary patch failed" }
+            python tools/dbbuild/validate_db.py out/Unravel/data/unravel-dictionary.db --report evidence/db-validate.md
+            if ($LASTEXITCODE -ne 0) { throw "patched dictionary failed validation" }
+          } else { Copy-Item res/db/unravel-dictionary.db out/Unravel/data/ }
           Expand-Archive res/unravel-voices.zip -DestinationPath out/Unravel/speech
           Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, DATA_LICENSES.md, README.md -Destination out/Unravel/ -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force out/Unravel/docs | Out-Null
@@ -183,8 +195,11 @@ jobs:
         shell: pwsh
         run: |
           if (Test-Path evidence) {
-            Compress-Archive -Path evidence/* -DestinationPath test-evidence.zip -Force
-            gh release upload staging -R $env:GITHUB_REPOSITORY --clobber test-evidence.zip
+            # Named by version and branch so a test run never replaces the evidence of another version.
+            $ref = ($env:GITHUB_REF_NAME -replace '[^A-Za-z0-9._-]', '-')
+            $name = if ($ref -eq 'main') { "test-evidence.zip" } else { "test-evidence-$env:VERSION-$ref.zip" }
+            Compress-Archive -Path evidence/* -DestinationPath $name -Force
+            gh release upload staging -R $env:GITHUB_REPOSITORY --clobber $name
             Get-ChildItem evidence/video/*.mp4 -ErrorAction SilentlyContinue | ForEach-Object { gh release upload staging -R $env:GITHUB_REPOSITORY --clobber $_.FullName }
           }
 

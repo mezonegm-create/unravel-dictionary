@@ -53,7 +53,7 @@ Licence texts are included in `speech/licenses/`.
 |---|---|
 | Unravel application source code, build scripts, icon and artwork | MIT — Copyright (c) 2026 Moaz Negm |
 | Dictionary database | CC BY-SA 4.0 (Wiktionary-derived), with CC BY 4.0 and WordNet 3.0 licence parts |
-| Voices | public-domain training data; MIT-licensed model repository |
+| Voices | British: public-domain training data; American: CC0 data on a CC BY 4.0 base dataset (attribution required); MIT-licensed model repository |
 | Piper, ONNX Runtime, piper-phonemize | MIT |
 | eSpeak NG | GPL-3.0-or-later (source on the release page) |
 | .NET runtime, WPF, Microsoft.Data.Sqlite, System.Speech | MIT |

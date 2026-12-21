@@ -1,6 +1,6 @@
 # Unravel user manual
 
-Unravel — Advanced English Dictionary · *Every Word Made Clear.* · Version 1.0.0
+Unravel — Advanced English Dictionary · *Every Word Made Clear.* · Version 1.0.2
 
 ## 1. The window
 

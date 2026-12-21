@@ -2,7 +2,7 @@
 ; Build: ISCC.exe /DAppVersion=1.0.0 /DSourceDir=<published app folder> /DOutputDir=<dist> installer\Unravel.iss
 
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.0.2"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\out\Unravel"

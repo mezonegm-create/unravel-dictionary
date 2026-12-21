@@ -45,11 +45,11 @@ From the [latest release](https://github.com/mezonegm-create/unravel-dictionary/
 
 | File | What it is |
 |---|---|
-| `Unravel-Setup-1.0.0.exe` | Installer (recommended). Installs for your Windows user only; no administrator rights needed. |
-| `Unravel-Portable-1.0.0.zip` | Portable version. Unzip anywhere (even a USB stick) and run `Unravel.exe`; your data stays in the `UserData` folder next to it. |
-| `Unravel-Source-1.0.0.zip` | Source code. |
-| `unravel-dictionary-2026.12.1.zip` | The dictionary database alone (already included in the installer and the portable version). |
-| `Unravel-Voices-1.0.0.zip` | The pronunciation engine and voices alone (already included). |
+| `Unravel-Setup-1.0.2.exe` | Installer (recommended). Installs for your Windows user only; no administrator rights needed. |
+| `Unravel-Portable-1.0.2.zip` | Portable version. Unzip anywhere (even a USB stick) and run `Unravel.exe`; your data stays in the `UserData` folder next to it. |
+| `Unravel-Source-1.0.2.zip` | Source code. |
+| `unravel-dictionary-2026.12.2.zip` | The dictionary database alone (already included in the installer and the portable version). |
+| `Unravel-Voices-1.0.2.zip` | The pronunciation engine and voices alone (already included). |
 | `Unravel-Demo-1.0.0.mp4` | Demonstration video of the real app (2 min 36 s). |
 | `espeak-ng-source-GPL-3.0.zip` | Source code of eSpeak NG, used by the voice engine (required by its GPL-3.0 licence). |
 | `SHA256SUMS.txt` | SHA-256 checksums of every file. |
@@ -57,7 +57,7 @@ From the [latest release](https://github.com/mezonegm-create/unravel-dictionary/
 **Windows SmartScreen.** Unravel is **not code-signed** (a code-signing certificate costs money every year). Windows may show "Windows protected your PC" the first time. Click **More info → Run anyway**. You can check that your download is genuine by comparing its SHA-256 checksum with `SHA256SUMS.txt`:
 
 ```
-Get-FileHash .\Unravel-Setup-1.0.0.exe -Algorithm SHA256
+Get-FileHash .\Unravel-Setup-1.0.2.exe -Algorithm SHA256
 ```
 
 Requirements: Windows 10 (version 1809 or later) or Windows 11, 64-bit; about 600 MB of disk space; 4 GB RAM recommended. Everything is included; .NET does not need to be installed.
@@ -129,7 +129,7 @@ Bug reports, dictionary corrections and ideas are welcome: [open an issue](https
 
 ## Acknowledgements
 
-Thanks to the Wiktionary editors; Tatu Ylonen (Wiktextract and Kaikki.org); the Open English WordNet project led by John P. McCrae; Robyn Speer (wordfreq); Michael Hansen and the Rhasspy/Piper project; Bryce Beattie for training the Cori and LJ Speech high-quality voices; Linda Johnson and the LibriVox volunteers for the public-domain recordings; the eSpeak NG authors; and the .NET and SQLite teams.
+Thanks to the Wiktionary editors; Tatu Ylonen (Wiktextract and Kaikki.org); the Open English WordNet project led by John P. McCrae; Robyn Speer (wordfreq); Michael Hansen and the Rhasspy/Piper project; Bryce Beattie for training the Cori voice and the LibriVox volunteers for its public-domain recordings; the Open Home Foundation for the Kathleen voice and NVIDIA for the Hi-Fi TTS dataset it builds on; the eSpeak NG authors; and the .NET and SQLite teams.
 
 ---
 
