@@ -1,0 +1,91 @@
+name: Audit (deep check, branch only)
+
+# Runs the published 1.0.1 portable build and extra probes. Changes nothing in main or in any release;
+# the evidence is uploaded to the private staging draft as audit-evidence-2026-12-21.zip.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build from source (warnings captured)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          dotnet build src/Unravel.App -c Release -warnaserror- 2>&1 | Tee-Object evidence/build-log.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Select-String -Path evidence/build-log.txt -Pattern "warning" | Select-Object -Unique | Out-File evidence/build-warnings.txt
+      - name: Unit tests
+        shell: pwsh
+        run: dotnet test tests/Unravel.Core.Tests -c Release 2>&1 | Tee-Object evidence/unit-tests.txt
+      - name: Packages (vulnerable / outdated)
+        shell: pwsh
+        run: |
+          dotnet list src/Unravel.App package --vulnerable --include-transitive 2>&1 | Tee-Object evidence/packages-vulnerable.txt
+          dotnet list src/Unravel.App package --outdated 2>&1 | Tee-Object evidence/packages-outdated.txt
+      - name: Download the published 1.0.1 portable build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download v1.0.1 -R $env:GITHUB_REPOSITORY -p "Unravel-Portable-1.0.1.zip" -p "SHA256SUMS.txt" -D pub
+          Push-Location pub
+          $want = (Get-Content SHA256SUMS.txt | Where-Object { $_ -match "Unravel-Portable-1.0.1.zip" }) -split "\s+" | Select-Object -First 1
+          $got = (Get-FileHash Unravel-Portable-1.0.1.zip -Algorithm SHA256).Hash.ToLower()
+          "portable sha256 expected=$want got=$got" | Tee-Object ../evidence/portable-checksum.txt
+          if ($want -ne $got) { throw "checksum mismatch" }
+          Expand-Archive Unravel-Portable-1.0.1.zip -DestinationPath .
+          Pop-Location
+          $app = (Resolve-Path pub/Unravel).Path
+          "APP=$app" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          (Get-Item "$app/Unravel.exe").VersionInfo | Format-List | Out-File evidence/exe-version.txt
+          Get-AuthenticodeSignature "$app/Unravel.exe" | Format-List | Out-File evidence/exe-signature.txt
+          "{0:N1} MB installed size" -f ((Get-ChildItem $app -Recurse | Measure-Object Length -Sum).Sum / 1MB) | Tee-Object evidence/size.txt
+          Get-ChildItem $app -Recurse -File | Sort-Object Length -Descending | Select-Object -First 25 FullName, Length | Format-Table -AutoSize | Out-String -Width 300 | Out-File -Append evidence/size.txt
+      - name: Audit probes against the published database and voices
+        shell: pwsh
+        run: |
+          $env:UNRAVEL_DB = "$env:APP/data/unravel-dictionary.db"
+          $env:UNRAVEL_SPEECH = "$env:APP/speech"
+          $env:UNRAVEL_AUDIT_OUT = "$PWD/evidence/audit"
+          $env:UNRAVEL_BENCH_OUT = "$PWD/evidence/core-benchmark.txt"
+          dotnet test tests/Unravel.Core.Tests -c Release --filter "FullyQualifiedName~AuditTests|FullyQualifiedName~RealDatabaseTests" --logger "console;verbosity=normal" 2>&1 | Tee-Object evidence/audit-run.txt
+      - name: Self-test of the published 1.0.1 exe (online)
+        shell: pwsh
+        run: |
+          Remove-Item "$env:APP/portable.txt" -ErrorAction SilentlyContinue
+          $p = Start-Process "$env:APP/Unravel.exe" -ArgumentList "--selftest", "$PWD/evidence/online", "--data-dir", "$PWD/evidence/online-data" -PassThru -Wait
+          "exit code: $($p.ExitCode)"
+          Get-Content evidence/online/selftest-report.md -ErrorAction SilentlyContinue | Select-Object -First 30
+      - name: Self-test of the published 1.0.1 exe (network blocked)
+        shell: pwsh
+        run: |
+          $exe = "$env:APP/Unravel.exe"; $piper = "$env:APP/speech/piper/piper.exe"
+          New-NetFirewallRule -DisplayName "audit off" -Direction Outbound -Program $exe -Action Block | Out-Null
+          New-NetFirewallRule -DisplayName "audit off piper" -Direction Outbound -Program $piper -Action Block | Out-Null
+          $p = Start-Process $exe -ArgumentList "--selftest", "$PWD/evidence/offline", "--data-dir", "$PWD/evidence/offline-data" -PassThru -Wait
+          "exit code: $($p.ExitCode)"
+          Remove-NetFirewallRule -DisplayName "audit off" | Out-Null
+          Remove-NetFirewallRule -DisplayName "audit off piper" | Out-Null
+          Get-Content evidence/offline/selftest-report.md -ErrorAction SilentlyContinue | Select-Object -First 12
+      - name: Upload evidence to the staging draft under a new name
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          Compress-Archive -Path evidence/* -DestinationPath audit-evidence-2026-12-21.zip -Force
+          gh release upload staging -R $env:GITHUB_REPOSITORY --clobber audit-evidence-2026-12-21.zip
