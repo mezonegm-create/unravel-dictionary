@@ -1,0 +1,47 @@
+name: Premium video QA (speech recognition)
+
+# Diagnostic only: transcribes narration audio for the explainer video QA with Whisper.
+# Input: release asset premium-qa-input.zip in the private draft release "staging".
+# Output: premium-qa-output.zip uploaded to the same draft release. Changes nothing else.
+
+on:
+  push:
+    branches: ["video/premium-qa"]
+
+permissions:
+  contents: write
+
+jobs:
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Get input
+        run: |
+          set -e
+          RID=$(gh api "repos/$REPO/releases?per_page=30" --jq '.[] | select(.tag_name=="staging") | .id')
+          AID=$(gh api "repos/$REPO/releases/$RID/assets?per_page=100" --jq '.[] | select(.name=="premium-qa-input.zip") | .id')
+          gh api -H "Accept: application/octet-stream" "repos/$REPO/releases/assets/$AID" > in.zip
+          mkdir -p input out && unzip -q in.zip -d input && ls -la input | head -80
+          echo "RID=$RID" >> $GITHUB_ENV
+      - name: Transcribe
+        run: |
+          pip install -q faster-whisper
+          python3 qa/asr.py "$(cat qa/model.txt)" input out
+      - name: Upload output
+        run: |
+          set -e
+          cd out && zip -q -r ../premium-qa-output.zip . && cd ..
+          OLD=$(gh api "repos/$REPO/releases/$RID/assets?per_page=100" --jq '.[] | select(.name=="premium-qa-output.zip") | .id')
+          if [ -n "$OLD" ]; then gh api -X DELETE "repos/$REPO/releases/assets/$OLD"; fi
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
+            --data-binary @premium-qa-output.zip \
+            "https://uploads.github.com/repos/$REPO/releases/$RID/assets?name=premium-qa-output.zip" > /dev/null
+          echo uploaded
